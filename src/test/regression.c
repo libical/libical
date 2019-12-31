@@ -1259,6 +1259,62 @@ static void test_recur_iterator_first_before_end(void)
     test_recur_iterator_first_before_end_case("range without occurrences", "20260106T110000", "20260106T090000", "");
 }
 
+static void test_recur_iterator_no_next_case(const char *rule, const char *dtstart_str, const char *expected)
+{
+    struct icalrecurrencetype *recurrence = icalrecurrencetype_new_from_string(rule);
+    icalrecur_iterator *iterator = icalrecur_iterator_new(recurrence, icaltime_from_string(dtstart_str));
+    char got[256] = "";
+
+    for (icaltimetype next = icalrecur_iterator_next(iterator);
+         !icaltime_is_null_time(next) && strlen(got) < 200;
+         next = icalrecur_iterator_next(iterator)) {
+        strcat(got, got[0] ? " " : "");
+        strcat(got, icaltime_as_ical_string(next));
+    }
+    str_is(rule, got, expected);
+
+    icalrecur_iterator_free(iterator);
+    icalrecurrencetype_unref(recurrence);
+}
+
+/* When the search for the next occurrence gives up, return a null time
+   rather than a time that doesn't match the rule, and keep the iterator
+   at the last occurrence */
+static void test_recur_iterator_no_next(void)
+{
+    /* No time ever matches these rules */
+    test_recur_iterator_no_next_case("FREQ=DAILY;BYMONTH=2;BYMONTHDAY=30", "20260101T000000", "");
+    test_recur_iterator_no_next_case("FREQ=DAILY;BYSETPOS=2", "20260101T000000", "");
+    test_recur_iterator_no_next_case("FREQ=HOURLY;BYSETPOS=2", "20260101T000000", "");
+    test_recur_iterator_no_next_case("FREQ=HOURLY;INTERVAL=2;BYHOUR=9", "20260101T000000", "");
+    test_recur_iterator_no_next_case("FREQ=MINUTELY;INTERVAL=2;BYMINUTE=1", "20260101T000000", "");
+    test_recur_iterator_no_next_case("FREQ=DAILY;INTERVAL=2;BYMONTH=7,9;BYDAY=TU,FR;BYSETPOS=3",
+                                     "20201111T230000", "");
+    /* Similar rules that can be satisfied are unaffected */
+    test_recur_iterator_no_next_case("FREQ=DAILY;BYMONTH=2;BYMONTHDAY=29;COUNT=2", "20260101T000000",
+                                     "20280229T000000 20320229T000000");
+    test_recur_iterator_no_next_case("FREQ=HOURLY;INTERVAL=2;BYHOUR=9;COUNT=2", "20260101T090000",
+                                     "20260101T090000 20260102T090000");
+    test_recur_iterator_no_next_case("FREQ=DAILY;BYHOUR=9,17;BYSETPOS=-1;COUNT=2", "20260101T000000",
+                                     "20260101T170000 20260102T170000");
+
+    /* The search limit is reached before the next occurrence */
+    const size_t search_limit = icallimit_get(ICAL_LIMIT_RECURRENCE_SEARCH);
+    struct icalrecurrencetype *recurrence = icalrecurrencetype_new_from_string("FREQ=DAILY;BYMONTHDAY=15");
+    icalrecur_iterator *iterator = icalrecur_iterator_new(recurrence, icaltime_from_string("20260115T090000"));
+
+    icallimit_set(ICAL_LIMIT_RECURRENCE_SEARCH, 20);
+    str_is("first occurrence", icaltime_as_ical_string(icalrecur_iterator_next(iterator)), "20260115T090000");
+    ok("no next occurrence within the search limit", icaltime_is_null_time(icalrecur_iterator_next(iterator)));
+    ok("still no next occurrence within the search limit", icaltime_is_null_time(icalrecur_iterator_next(iterator)));
+    icallimit_set(ICAL_LIMIT_RECURRENCE_SEARCH, search_limit);
+    str_is("next occurrence after raising the search limit",
+           icaltime_as_ical_string(icalrecur_iterator_next(iterator)), "20260215T090000");
+
+    icalrecur_iterator_free(iterator);
+    icalrecurrencetype_unref(recurrence);
+}
+
 static void test_recur_iterator_range_rule(const char *dtstart_str, const char *from_str,
                                            const char *to_str, const char *expected)
 {
@@ -9621,6 +9677,7 @@ int main(int argc, const char *argv[])
     test_run("Test icalrecur_iterator first occurrence and the end", test_recur_iterator_first_before_end, do_test, do_header);
     test_run("Test icalrecur_iterator_set_range includes 'to'", test_recur_iterator_range_includes_to, do_test, do_header);
     test_run("Test icalrecur_iterator reverse range after an earlier end", test_recur_iterator_reverse_range_reuse, do_test, do_header);
+    test_run("Test icalrecur_iterator when there is no next occurrence", test_recur_iterator_no_next, do_test, do_header);
     test_run("Test Convenience", test_convenience, do_test, do_header);
     test_run("Test classify ", test_classify, do_test, do_header);
     test_run("Test Iterators", test_iterators, do_test, do_header);

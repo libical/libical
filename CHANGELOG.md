@@ -21,6 +21,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - `icalrecur_iterator_prev()` no longer loops forever when a BYSECOND, BYMINUTE or BYHOUR
     value never lines up with the INTERVAL (e.g. `FREQ=SECONDLY;INTERVAL=30;BYSECOND=6`);
     the search is bounded like `icalrecur_iterator_next()`.
+  - `icalrecur_iterator_next()` returns a null time when it gives up searching for the next
+    occurrence (time standing still or `ICAL_LIMIT_RECURRENCE_SEARCH` reached), instead of a
+    time that doesn't match the rule (e.g. `FREQ=DAILY;BYMONTH=2;BYMONTHDAY=30` returned dates
+    in 2299 and 2573, and `FREQ=HOURLY;INTERVAL=2;BYHOUR=9` returned 2582-01-01 forever).
 
 ## [4.0.9] - 2026-12-07
 

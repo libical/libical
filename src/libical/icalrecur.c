@@ -3899,6 +3899,7 @@ struct icaltimetype icalrecur_iterator_next(icalrecur_iterator *impl)
     int checkContractingRules = (int)check_contracting_rules(impl);
     size_t cntRecurrences = 0;
     const size_t max_recurrences = icallimit_get(ICAL_LIMIT_RECURRENCE_SEARCH);
+    bool searching = true;
     do {
         switch (impl->rule->freq) {
         case ICAL_SECONDLY_RECURRENCE:
@@ -3971,11 +3972,21 @@ struct icaltimetype icalrecur_iterator_next(icalrecur_iterator *impl)
         } else {
             stalledCnt = 0;
         }
-    } while ((cntRecurrences++ < max_recurrences) &&
-             ((lastTimeCompare == 0) ||
-              icaltime_compare(impl->last, impl->istart) < 0 ||
-              (!check_contracting_rules(impl)) ||
-              (hasSetPos && !check_setpos(impl, 1))));
+
+        searching = (lastTimeCompare == 0) ||
+                    icaltime_compare(impl->last, impl->istart) < 0 ||
+                    (!check_contracting_rules(impl)) ||
+                    (hasSetPos && !check_setpos(impl, 1));
+    } while (searching && (cntRecurrences++ < max_recurrences));
+
+    if (searching) {
+        /* Time stood still or the search limit was reached before a time
+           matched the rule: there is no next instance. Don't return the
+           last candidate, which isn't one. Reset to the last valid instance. */
+        *impl = impl_last;
+        set_datetime(impl, impl_last.last);
+        return icaltime_null_time();
+    }
 
     impl->occurrence_no++;
 
