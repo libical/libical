@@ -497,7 +497,7 @@ struct LexBuf {
     struct LexStrItem *strItems;
         /* the last token was EQ, so a parameter value comes next */
     int afterEq;
-    } lexBuf;
+    };
 
 static ICAL_GLOBAL_VAR struct LexBuf lexBuf;
 
@@ -996,7 +996,7 @@ static int match_begin_end_name(YYSTYPE *yylval, int end) {
         }
     else if (token != 0) {
         lexSkipLookaheadWord();
-        lexFreeStr(yylval.str);
+        lexFreeStr(yylval->str);
         DBG_(("db: begin/end %d\n", token));
         return token;
         }
@@ -1181,7 +1181,7 @@ int YYLEX_DECL() {
                         char *t = lexGetQuotedWord();
                         if (!t) return 0;
                         DBG_(("db: ID '%s'\n", t));
-                        yylval.str = t;
+                        yylval->str = t;
                         return ID;
                         }
                     else if (afterEq && !iscntrl((unsigned char)c)) {
@@ -1189,7 +1189,7 @@ int YYLEX_DECL() {
                            letter, such as the 1 in PREF=1 */
                         char *t = lexGetWord();
                         DBG_(("db: ID '%s'\n", t));
-                        yylval.str = t;
+                        yylval->str = t;
                         return ID;
                         }
                     else {
