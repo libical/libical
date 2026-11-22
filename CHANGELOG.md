@@ -20,6 +20,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
     the INTERVAL of an HOURLY, MINUTELY or SECONDLY rule from DTSTART. Moving to
     another day returned times that are not occurrences when the INTERVAL does not
     divide a day (e.g. `FREQ=HOURLY;INTERVAL=5`).
+  - `icalrecur_iterator_next()` no longer returns the first occurrence after creating or moving the
+    iterator when it is at or after the end set by `icalrecur_iterator_set_end()` or by a forward
+    range of `icalrecur_iterator_set_range()`.
 
 - libicalss:
   - `icalfileset_commit()` with `safe_saves` wrote the `.bak` backup with `fopen()`,
