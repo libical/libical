@@ -10,6 +10,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - libical:
   - Overflow durations (the number of seconds in the duration is larger than
     the maximum signed integer, i.e. INT_MAX) are considered errors.
+  - Preserve leading and trailing whitespace in iCalendar TEXT property values,
+    including whitespace at folded-line boundaries.
 
 ## [4.0.8] - 2026-11-14
 
