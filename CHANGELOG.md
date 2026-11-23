@@ -29,6 +29,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
     earlier range or `icalrecur_iterator_set_end()` on the same iterator. Before 4.0.7 such a
     reverse range never returned; since then it skipped the last occurrence before 'from'.
 
+- libical, libicalvcard:
+  - FLOAT values are parsed and written with a `.` decimal separator whatever the current locale.
+    Parsing used `strtof()`, so `1.5` became 1.0 under e.g. a German locale, and writing a FLOAT
+    switched the whole process to the C locale with `setlocale()`, which is not thread safe and
+    could leave other threads (or the process) formatting numbers in the wrong locale.
+
 - libicalss:
   - `icalfileset_commit()` with `safe_saves` wrote the `.bak` backup with `fopen()`,
   so a calendar opened with mode 0600 got a backup readable by other users, and
