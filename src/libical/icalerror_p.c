@@ -68,10 +68,10 @@ static ICAL_GLOBAL_VAR struct icalerror_state error_state_map[] = {
 struct icalerror_string_map {
     const char *str;
     icalerrorenum error;
-    char name[160];
+    char desc[160];
 };
 
-static const struct icalerror_string_map string_map[] = {
+static const struct icalerror_string_map error_strings_map[] = {
     {"BADARG", ICAL_BADARG_ERROR, "BADARG: Bad argument to function"},
     {"NEWFAILED", ICAL_NEWFAILED_ERROR,
      "NEWFAILED: Failed to create a new object via a *_new() routine"},
@@ -98,13 +98,13 @@ icalerrorenum icalerror_error_from_string(const char *str)
 {
     int i;
 
-    for (i = 0; string_map[i].error != ICAL_UNKNOWN_ERROR; i++) {
-        if (strcmp(string_map[i].str, str) == 0) {
+    for (i = 0; error_strings_map[i].error != ICAL_UNKNOWN_ERROR; i++) {
+        if (strcmp(error_strings_map[i].str, str) == 0) {
             break;
         }
     }
 
-    return string_map[i].error;
+    return error_strings_map[i].error;
 }
 
 icalerrorstate icalerror_supress(const char *error)
@@ -164,11 +164,11 @@ const char *icalerror_strerror(icalerrorenum e)
 {
     int i;
 
-    for (i = 0; string_map[i].error != ICAL_UNKNOWN_ERROR; i++) {
-        if (string_map[i].error == e) {
-            return string_map[i].name;
+    for (i = 0; error_strings_map[i].error != ICAL_UNKNOWN_ERROR; i++) {
+        if (error_strings_map[i].error == e) {
+            return error_strings_map[i].desc;
         }
     }
 
-    return string_map[i].name; /* Return string for ICAL_UNKNOWN_ERROR */
+    return error_strings_map[i].desc; /* Return string for ICAL_UNKNOWN_ERROR */
 }

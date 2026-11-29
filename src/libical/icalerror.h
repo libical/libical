@@ -149,7 +149,7 @@ LIBICAL_ICAL_EXPORT icalerrorenum *icalerror_icalerrno(void);
 LIBICAL_ICAL_EXPORT void icalerror_set_errno(icalerrorenum x);
 
 /**
- * @brief Finds the description string for error
+ * Returns a string describing the specified error.
  * @param e The type of error that occurred
  * @return A string describing the error that occurred
  *
@@ -171,7 +171,7 @@ LIBICAL_ICAL_EXPORT void icalerror_set_errno(icalerrorenum x);
 LIBICAL_ICAL_EXPORT const char *icalerror_strerror(icalerrorenum e);
 
 /**
- * Gets the description string for the current error in ::icalerrno
+ * Returns a string describing the the current error in ::icalerrno.
  *
  * @par Error handling
  * If the type of error wasn't found, it returns the description
@@ -215,13 +215,12 @@ LIBICAL_ICAL_EXPORT void icalerror_set_error_state(icalerrorenum error, icalerro
 LIBICAL_ICAL_EXPORT icalerrorstate icalerror_get_error_state(icalerrorenum error);
 
 /**
- * @brief Reads an error from a string
- * @param str The error name string
+ * Returns the ::icalerrorenum associated with specified error string name.
+ * @param str The error string name
  * @return An ::icalerrorenum representing the error
  *
  * @par Error handling
- * If the error specified in @a str can't be found, instead
- * ::ICAL_UNKNOWN_ERROR is returned.
+ *::ICAL_UNKNOWN_ERROR is returned if an invalid string name is specified.
  *
  * @par Usage
  * ```c
