@@ -8,9 +8,12 @@
 
 ## Highly Recommended
 
-For the C++ bindings a fully C++11 standards compliant C++ compiler
+- For the C++ bindings a fully C++11 standards compliant C++ compiler
 
-For RSCALE support the libicu development package is needed.
+- For RSCALE support the libicu development package is needed
+
+- For UT8 support in the libicalvcal library the libiconv development package is needed.
+  Iconv functions might be provided in the standard C library or externally in an additional library.
 
 ## GLib Bindings
 
@@ -19,7 +22,7 @@ For RSCALE support the libicu development package is needed.
 - libxml2 (-devel)
 - python3
 
-and to build the associated GLib bindings documentation you'll need;
+and to build the associated GLib bindings documentation you'll need:
 
 - gi-docgen
 

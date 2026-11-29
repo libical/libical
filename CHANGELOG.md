@@ -19,6 +19,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
     multi-valued parameters through `icallimit_get()` and `icallimit_set()`, preserving
     the existing defaults and boundary behavior.
 
+- libicalvcal:
+  - Now supports UTF8, as long as the libiconv functions are available. Note that the `iconv()`
+    functions might be provided in the standard C library or externally in an additional library
+    (Windows: for example, by using vcpkg to install libiconv).
+
 ## [4.0.10] - Unreleased
 
 - libical:
