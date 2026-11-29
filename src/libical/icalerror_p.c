@@ -87,7 +87,7 @@ static const struct icalerror_string_map error_strings_map[] = {
     {"FILE", ICAL_FILE_ERROR,
      "FILE: An operation on a file failed. Check errno for more detail."},
     {"USAGE", ICAL_USAGE_ERROR,
-     "USAGE: Failed to propertyl sequence calls to a set of interfaces"},
+     "USAGE: Failed to properly sequence calls to a set of interfaces"},
     {"UNIMPLEMENTED", ICAL_UNIMPLEMENTED_ERROR,
      "UNIMPLEMENTED: This feature has not been implemented"},
     {"NO", ICAL_NO_ERROR, "NO: No error"},
