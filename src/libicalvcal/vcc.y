@@ -601,7 +601,7 @@ static void lexClearToken()
 
 static void lexAppendc(int c)
     {
-    lexBuf.strs[lexBuf.strsLen] = c;
+    lexBuf.strs[lexBuf.strsLen] = (char)c;
     /* append up to zero termination */
     if (c == 0) return;
     lexBuf.strsLen++;
@@ -629,7 +629,7 @@ static char* lexGetWord() {
     lexSkipWhite();
     lexClearToken();
     c = lexLookahead();
-    while (c != ((char) EOF) && !strchr("\t\n ;:=",c)) {
+    while ((c != EOF) && !strchr("\t\n ;:=",c)) {
         lexAppendc(c);
         lexSkipLookahead();
         c = lexLookahead();
@@ -924,6 +924,72 @@ static int match_begin_end_name(int end) {
     return 0;
     }
 
+#if defined(HAVE_ICONV)
+static int hexdigit_decode(int c)
+{
+    if (c >= '0' && c <= '9')
+        return c - '0';
+    if (c >= 'A' && c <= 'F')
+        return c - 'A' + 10;
+    if (c >= 'a' && c <= 'f')
+        return c - 'a' + 10;
+    return -1;
+}
+
+static char* lexGetQuotedPrintable()
+    {
+    int cur;
+
+    lexClearToken();
+    do {
+        cur = lexGetc();
+        switch (cur) {
+            case '=': {
+                int c = 0, d;
+                cur = lexGetc();
+                if (cur == '\n') {
+                    ++mime_lineNum;
+                    break;
+                    }
+                d = hexdigit_decode(cur);
+                if (d < 0) {
+                    lexPushLookaheadc(cur);
+                    lexAppendc('=');
+                    break;
+                    }
+                c = d << 4;
+                cur = lexGetc();
+                d = hexdigit_decode(cur);
+                if (d < 0) {
+                    lexAppendc(cur);
+                    break;
+                    }
+                lexAppendc(c | d);
+                break;
+                } /* '=' */
+            case '\n':
+            case ';': {
+                lexPushLookaheadc(cur);
+                goto EndString;
+                }
+            case EOF:
+                break;
+            default:
+                lexAppendc(cur);
+                break;
+            } /* switch */
+        } while (cur != EOF);
+
+    /* the value is cut off by the end of input: drop it, as lexGet1Value()
+       does, so no string is left on the parser stack for error recovery to
+       discard without freeing */
+    return 0;
+
+EndString:
+    lexAppendc(0);
+    return lexStr();
+    } /* LexQuotedPrintable */
+#else
 static char* lexGetQuotedPrintable()
     {
     char cur;
@@ -988,6 +1054,7 @@ EndString:
     lexAppendc(0);
     return lexStr();
     } /* LexQuotedPrintable */
+#endif
 
 int yylex() {
 

@@ -8,6 +8,9 @@ SPDX-License-Identifier: LGPL-2.1-only OR MPL-2.0
 /* Define if you have the ICU library. */
 #cmakedefine HAVE_LIBICU 1
 
+/* Define if you have iconv */
+#cmakedefine HAVE_ICONV 1
+
 /* Define if you have the Berkeley DB library. */
 #cmakedefine HAVE_BDB 1
 

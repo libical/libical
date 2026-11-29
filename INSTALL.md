@@ -18,6 +18,7 @@ To build libical you will need:
 - CMake version 3.20.0 or higher
 - Perl
 - libicu (not required but strongly recommended)
+- libiconv or builtin iconv (not required by strongly recommended)
 
 Building on Unix with gcc or clang:
 

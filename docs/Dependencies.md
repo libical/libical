@@ -12,6 +12,8 @@ For the C++ bindings a fully C++11 standards compliant C++ compiler
 
 For RSCALE support the libicu development package is needed.
 
+iconv is needed for UTF8 support in vcal (can be builtin or a separate library).
+
 ## GLib Bindings
 
 - pkgconfig
