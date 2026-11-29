@@ -136,6 +136,12 @@ if (test $staticBuild -eq 0); then
     echo "Runtime sanitizer issues were encountered.  See $logFile"
     exit 1
   fi
+  # check for doxygen issues
+  logFile="$BDIR/doxygen.log"
+  if (test -s "$logFile"); then
+    echo "Doxygen issues were encountered. See $logFile"
+    exit 1
+  fi
 else #static build
   BDIR="$BDIR-static"
   INSTALLDIR="$INSTALLDIR-static"
