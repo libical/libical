@@ -156,6 +156,7 @@ For more information about building CMake projects on Android see
 
   - Ubuntu: apt-get install gobject-introspection
   - Fedora: dnf install gobject-introspection
+  - openSUSE: zypper install gobject-introspection-devel
   - Mac: brew install gobject-introspection pygobject3
   - Windows: vcpkg install gobject-introspection (see [using vcpkg](#vcpkg)).
 
