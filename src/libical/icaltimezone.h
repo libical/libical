@@ -367,7 +367,7 @@ LIBICAL_ICAL_EXPORT void icaltimezone_truncate_vtimezone(icalcomponent *vtz,
  *
  * @return a pointer to a char string containing the system zoneinfo directory name.
  *
- * @since 4.0 previously known as icaltzutil_get_zone_directory
+ * @since 4.0 (previously known as icaltzutil_get_zone_directory)
  */
 LIBICAL_ICAL_EXPORT const char *icaltimezone_get_system_zone_directory(void);
 
@@ -376,7 +376,8 @@ LIBICAL_ICAL_EXPORT const char *icaltimezone_get_system_zone_directory(void);
  * @param zonepath const character string containing the fullpath to the zoneinfo directory.
  *
  * The internal zoneinfo path can be cleared if @p zonepath is empty or NULL.
- * @since 4.0 previously known as icaltzutil_set_zone_directory
+ *
+ * @since 4.0 (previously known as icaltzutil_set_zone_directory)
  */
 LIBICAL_ICAL_EXPORT void icaltimezone_set_system_zone_directory(const char *zonepath);
 
