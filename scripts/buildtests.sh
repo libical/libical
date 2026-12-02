@@ -181,7 +181,7 @@ CPPCHECK_WARNINGS() {
 # print warnings find in the clang-tidy output
 # $1 = file with the clang-tidy output
 TIDY_WARNINGS() {
-  whitelist='/build-test-tidy\|g-ir-scanner:'
+  whitelist='g-ir-scanner:'
   CHECK_WARNINGS "$1" "warning:" "$whitelist"
 }
 
@@ -1083,16 +1083,18 @@ UNSET_NINJA
 # set any extra CMake options required by the command line options
 STRICT="--warn-uninitialized -Werror=dev"
 DEFCMAKEOPTS="-DCMAKE_BUILD_TYPE=Release $CMAKE_BY_COMMANDLINE -DNDEBUG=1"
+# disable optional dependencies on purpose to test fallback code paths
+DISABLECHECKOPTS="-DCMAKE_DISABLE_FIND_PACKAGE_ICU=True"
 
 CMAKEOPTS="$STRICT -DLIBICAL_BUILD_VZIC=True -DLIBICAL_DEVMODE=True -DLIBICAL_GOBJECT_INTROSPECTION=False -DLIBICAL_GLIB=False -DLIBICAL_BUILD_DOCS=False $CMAKE_BY_COMMANDLINE"
-UUCCMAKEOPTS="$CMAKEOPTS -DCMAKE_DISABLE_FIND_PACKAGE_ICU=True"
+UUCCMAKEOPTS="$CMAKEOPTS $DISABLECHECKOPTS"
 TZCMAKEOPTS="$CMAKEOPTS -DLIBICAL_ENABLE_BUILTIN_TZDATA=True"
 LTOCMAKEOPTS="$CMAKEOPTS -DCMAKE_INTERPROCEDURAL_OPTIMIZATION=True"
 
 GLIBOPTS="$STRICT -DLIBICAL_DEVMODE=True -DLIBICAL_GLIB=True -DLIBICAL_GOBJECT_INTROSPECTION=True -DLIBICAL_ENABLE_BUILTIN_TZDATA=OFF -DLIBICAL_GLIB_VAPI=ON $CMAKE_BY_COMMANDLINE"
 
 FUZZOPTS="$STRICT -DLIBICAL_DEVMODE=True -DLIBICAL_BUILD_TESTING_BIGFUZZ=True $CMAKE_BY_COMMANDLINE"
-FUZZOPTS_NO_RSCALE="$FUZZOPTS -DCMAKE_DISABLE_FIND_PACKAGE_ICU=True"
+UUCFUZZOPTS="$FUZZOPTS $DISABLECHECKOPTS"
 
 TOOLCHAIN="-DCMAKE_TOOLCHAIN_FILE=$TOP/cmake/Toolchain-Linux-GCC-i686.cmake -DCMAKE_C_FLAGS= -DCMAKE_CXX_FLAGS="
 STATIC_OPTS="-DLIBICAL_STATIC=TRUE -DLIBICAL_JAVA_BINDINGS=False -DLIBICAL_GOBJECT_INTROSPECTION=False -DLIBICAL_GLIB=False -DLIBICAL_BUILD_DOCS=False"
@@ -1110,6 +1112,8 @@ STATICCCHECKOPTS="\
 -DLIBICAL_BUILD_EXAMPLES=True \
 -DLIBICAL_BUILD_VZIC=True \
 "
+UUCSTATICCCHECKOPTS="$STATICCCHECKOPTS $DISABLECHECKOPTS"
+
 PRECOMMIT
 KRAZY
 cmakelatestOptions="-Wuninitialized -Wunused_cli -Wauthor -Winstall_absolute_destination -Wdeprecated"
@@ -1117,8 +1121,11 @@ CMAKELATEST test "$cmakelatestOptions $STATICCCHECKOPTS"
 CMAKELATEST testcross "$cmakelatestOptions $STATICCCHECKOPTS $TOOLCHAIN"
 CPPLINT test "$STATICCCHECKOPTS"
 SPLINT test "$STATICCCHECKOPTS"
+SPLINT testuuc "$UUCSTATICCCHECKOPTS"
 CLANGSCAN test "$STATICCCHECKOPTS"
+CLANGSCAN testuuc "$UUCSTATICCCHECKOPTS"
 CLANGTIDY test "$STATICCCHECKOPTS"
+CLANGTIDY testuuc "$UUCSTATICCCHECKOPTS"
 IWYU test "$STATICCCHECKOPTS"
 DOXYGEN test "$STATICCCHECKOPTS"
 CPPCHECK test "$STATICCCHECKOPTS"
@@ -1190,7 +1197,7 @@ if (test $fuzz -eq 0); then
   MEMCONSIST_BUILD test5memc "$GLIBOPTS"
 fi
 MEMCONSIST_BUILD test6memc "$FUZZOPTS"
-MEMCONSIST_BUILD test7memc "$FUZZOPTS_NO_RSCALE"
+MEMCONSIST_BUILD test7memc "$UUCFUZZOPTS"
 
 #Address sanitizer
 ASAN_DISABLE="-DLIBICAL_JAVA_BINDINGS=OFF"
@@ -1203,7 +1210,7 @@ if (test $fuzz -eq 0); then
 fi
 ASAN_BUILD test6asan "$FUZZOPTS $ASAN_DISABLE"
 ASAN_BUILD test6asanstatic "$FUZZOPTS $ASAN_DISABLE $STATIC_OPTS"
-ASAN_BUILD test7asan "$FUZZOPTS_NO_RSCALE $ASAN_DISABLE"
+ASAN_BUILD test7asan "$UUCFUZZOPTS $ASAN_DISABLE"
 
 #Leak sanitizer
 #libical-glib tests fail lsan
@@ -1216,7 +1223,7 @@ if (test $fuzz -eq 0); then
   LSAN_BUILD test5lsan "$GLIBOPTS $LSAN_DISABLE"
 fi
 LSAN_BUILD test6lsan "$FUZZOPTS $LSAN_DISABLE"
-LSAN_BUILD test7lsan "$FUZZOPTS_NO_RSCALE $LSAN_DISABLE"
+LSAN_BUILD test7lsan "$UUCFUZZOPTS $LSAN_DISABLE"
 
 #Memory sanitizer
 # currently MSAN fails inside libicu and also isn't working with std:stringstreams properly
@@ -1229,7 +1236,7 @@ if (test $fuzz -eq 0); then
   MSAN_BUILD test5msan "$GLIBOPTS $MSAN_DISABLE"
 fi
 MSAN_BUILD test6msan "$FUZZOPTS $MSAN_DISABLE"
-MSAN_BUILD test7msan "$FUZZOPTS_NO_RSCALE $MSAN_DISABLE"
+MSAN_BUILD test7msan "$UUCFUZZOPTS $MSAN_DISABLE"
 
 #Thread sanitizer
 #libical-glib tests fail tsan with /lib64/libtsan.so.2: cannot allocate memory in static TLS block
@@ -1242,7 +1249,7 @@ if (test $fuzz -eq 0); then
   TSAN_BUILD test5tsan "$GLIBOPTS $TSAN_DISABLE"
 fi
 TSAN_BUILD test6tsan "$FUZZOPTS $TSAN_DISABLE"
-TSAN_BUILD test7tsan "$FUZZOPTS_NO_RSCALE $TSAN_DISABLE"
+TSAN_BUILD test7tsan "$UUCFUZZOPTS $TSAN_DISABLE"
 
 #Undefined sanitizer
 if (test $fuzz -eq 0); then
@@ -1254,7 +1261,7 @@ if (test $fuzz -eq 0); then
 fi
 UBSAN_BUILD test6ubsan "$FUZZOPTS"
 UBSAN_BUILD test6ubsanstatic "$FUZZOPTS $STATIC_OPTS"
-UBSAN_BUILD test7ubsan "$FUZZOPTS_NO_RSCALE"
+UBSAN_BUILD test7ubsan "$UUCFUZZOPTS"
 
 #gcc analyzer
 if (test $fuzz -eq 0); then
@@ -1265,7 +1272,7 @@ if (test $fuzz -eq 0); then
   GCC_ANALYZER_BUILD test5gccan "$GLIBOPTS"
 fi
 GCC_ANALYZER_BUILD test6gccan "$FUZZOPTS"
-GCC_ANALYZER_BUILD test7gccan "$FUZZOPTS_NO_RSCALE"
+GCC_ANALYZER_BUILD test7gccan "$UUCFUZZOPTS"
 
 #Threadlocal
 if (test $fuzz -eq 0); then
@@ -1276,6 +1283,6 @@ if (test $fuzz -eq 0); then
   THREADLOCAL_BUILD test5threadlocal "$GLIBOPTS"
 fi
 THREADLOCAL_BUILD test6threadlocal "$FUZZOPTS"
-THREADLOCAL_BUILD test7threadlocal "$FUZZOPTS_NO_RSCALE"
+THREADLOCAL_BUILD test7threadlocal "$UUCFUZZOPTS"
 
 echo "ALL TESTS COMPLETED SUCCESSFULLY"
