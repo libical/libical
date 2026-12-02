@@ -28,6 +28,17 @@ Use winget to install toolchain:
    __WARNING__ Strawberry Perl adds c:\Strawberry\perl\c\bin in %PATH% which causes CMake
    to use the mingw found in there.  Best bet is to remove c:\Strawberry\perl\c\bin from %PATH%.
 
+## Java
+
+Use UniGetUI to install the most recent "Java(TM) Development Kit".
+
+Then:
+
+```shell
+     set "JAVA_HOME=c:\Program Files\Java\jdk-27.0.1.1"
+     set "PATH=%PATH;%JAVA_HOME%\bin"
+```
+
 ## Vcpkg
 
 ```shell
