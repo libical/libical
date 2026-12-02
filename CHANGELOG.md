@@ -7,7 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [4.0.9] - Unreleased
 
-- TBD
+- libical:
+  - Overflow durations (the number of seconds in the duration is larger than
+    the maximum signed integer, i.e. INT_MAX) are considered errors.
 
 ## [4.0.8] - 2026-11-14
 
