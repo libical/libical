@@ -2105,6 +2105,7 @@ bool icaltimezone_dump_changes(icaltimezone *zone, int max_year, FILE *fp)
     static const char months[][4] = {"Jan", "Feb", "Mar", "Apr", "May", "Jun",
                                      "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"};
     const icaltimezonechange *zone_change;
+    const char *month_name;
     size_t change_num;
     char buffer[8];
 
@@ -2128,9 +2129,20 @@ bool icaltimezone_dump_changes(icaltimezone *zone, int max_year, FILE *fp)
             break;
         }
 
+        /* The month may be out of range if the VTIMEZONE component it came
+           from was malformed, since icaltime_from_string() doesn't validate
+           the parsed fields. Don't index months[] out of bounds; print "???"
+           for an invalid month, as icaltime_days_in_month() applies the
+           GIGO principle for the same situation. */
+        if ((zone_change->month >= 1) && (zone_change->month <= 12)) {
+            month_name = months[zone_change->month - 1];
+        } else {
+            month_name = "???";
+        }
+
         fprintf(fp, "%s\t%2i %s %04i\t%2i:%02i:%02i",
                 zone->location,
-                zone_change->day, months[zone_change->month - 1],
+                zone_change->day, month_name,
                 zone_change->year, zone_change->hour, zone_change->minute, zone_change->second);
 
         /* Wall Clock Time offset from UTC. */
