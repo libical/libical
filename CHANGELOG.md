@@ -13,6 +13,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - libical:
   - C++ bindings now throw strings rather than int exceptions.
+  - Overflow durations (the number of seconds in the duration is larger than the maximum
+    signed integer, i.e. INT_MAX) are considered errors.
   - Preserve leading and trailing whitespace in iCalendar TEXT property values,
     including whitespace at folded-line boundaries.
   - `icalrecur_iterator_set_start()` and `icalrecur_iterator_set_range()` start every BY* rule over
@@ -138,8 +140,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - Fix `icalvalue_decode_ical_string()` and `icallangbind_property_eval_string()` reading past
     the end of a string that ends in a backslash or a newline.
   - `icaltimezone_truncate_vtimezone()` no longer reads the RRULE after freeing it when the new
-     DTSTART is within a year of UNTIL (RSCALE rules), and no longer uses an uninitialized onset
-     when no RRULE occurrence falls before the window close.
+    DTSTART is within a year of UNTIL (RSCALE rules), and no longer uses an uninitialized onset
+    when no RRULE occurrence falls before the window close.
   - Fix IMAGE and STRUCTURED-DATA given by URI (with or without VALUE=URI) parsing to a URI value,
     whose string `icalproperty_get_image()` and `icalproperty_get_structureddata()` then read as
     an icalattach pointer.
@@ -235,7 +237,7 @@ Please see [Version 4 Migration Guide](MigrationGuide_to_4.md)
 for details about API changes since libical 3.x.
 
 Included in this release is a **Technical Preview (TP)** of our new library libicalvcard
-for handling VCARD formatted data.  We encourage users to try-out this new library
+for handling VCARD formatted data. We encourage users to try-out this new library
 and provide feedback to our issue tracker at <https://github.com/libical/libical/issues>.
 Note that the libicalvcard API is not finalized and no source or binary compatibility
 is guaranteed until sometime later in 4.x release cycle. Additionally, there are currently
@@ -254,7 +256,7 @@ until the Technical Preview phase is completed.
 - draft-ietf-calext-valarm-extensions-07 (RFC 9074) support added
 - Added support for Event Publishing (RFC 9073) and VALARM (RFC 9074) Extensions
 - New CMake option "LIBICAL_ENABLE_64BIT_ICALTIME_T" to use 64-bit time_t implementations
-   on 32-bit systems (where available and supported.  Windows-only so far)
+  on 32-bit systems (where available and supported. Windows-only so far)
 - GEO property has arbitrary precision (values are internally stored as strings, not doubles)
 - Allow previous recurrence iteration
 - icalparser_ctrl setting defines how to handle invalid CONTROL characters during parsing
@@ -271,17 +273,17 @@ until the Technical Preview phase is completed.
 - libical-glib requires a C11 compliant C compiler
 - Replace gtk-doc with gi-docgen to produce libical-glib developer documentation
 - libical-glib API is considered stable; no longer need to define LIBICAL_GLIB_UNSTABLE_API=1
-   before including <libical-glib/libical-glib.h>
+  before including <libical-glib/libical-glib.h>
 - By default, only shared libraries are built; to get static libraries one must invoke
   separate build using the CMake `-DLIBICAL_STATIC=True` option.
 - CMake option -DGOBJECT_INTROSPECTION=True by default.
 - `icaltzutil_get_zone_directory()` can use the TZDIR environment to find system zoneinfo
 - `icaltimezone_set_tzid_prefix()` now allows setting an empty tzid prefix.
 - `icaldurationtype_from_int` and `icaldurationtype_as_int` have been renamed to
-    `icaldurationtype_from_seconds` and `icaldurationtype_as_seconds`, respectively.
+  `icaldurationtype_from_seconds` and `icaldurationtype_as_seconds`, respectively.
 - Components and properties with arbitrary iana-token names now are parsed with kind
-    ICAL_IANA_COMPONENT and ICAL_IANA_PROPERTY if the `ical_unknown_token_handling`
-    setting is ICAL_ASSUME_IANA_TOKEN. Otherwise, they are handled as error.
+  ICAL_IANA_COMPONENT and ICAL_IANA_PROPERTY if the `ical_unknown_token_handling`
+  setting is ICAL_ASSUME_IANA_TOKEN. Otherwise, they are handled as error.
 - Property and parameter names that start with "x-" (lowercase) now also
   are parsed as X kind.
 - The `icalproperty_remove_parameter_by_(kind|name)` functions now remove all matching parameters.
@@ -299,7 +301,7 @@ until the Technical Preview phase is completed.
 ### Removed
 
 - The old src/python code is removed in favor of the glib-introspection generated
-   Python bindings. Requires building with -DGOBJECT_INTROSPECTION=True
+  Python bindings. Requires building with -DGOBJECT_INTROSPECTION=True
 
 ### Fixed
 
@@ -307,9 +309,9 @@ until the Technical Preview phase is completed.
 - Improved performance of recurrence iterators
 - Improved handling of BYWEEKNO when BYDAY is not present
 - Fixed `icalcomponent_get_dtend()` and `icalcomponent_foreach_recurrence()`
-    to correctly handle nominal durations
+  to correctly handle nominal durations
 - Fixed `icalcomponent_foreach_recurrence` to filter out duplicate
-    instances
+  instances
 
 ## [3.0.21] - Unreleased
 
@@ -371,7 +373,7 @@ until the Technical Preview phase is completed.
 - Add missing property parameters into libical-glib
 - Fix CMake option USE_32BIT_TIME_T actually uses a 32-bit time_t value
 - Fix icaltime_as_timet, which returned incorrect results for years >= 2100,
-   to work properly between years 1902 and 10k.
+  to work properly between years 1902 and 10k.
 - Fix x-property comma handling and escaping
 - Built-in timezones updated to tzdata2022d (now with a VTIMEZONE for each time zone alias)
 - Fix a fuzzer issue
@@ -396,7 +398,7 @@ until the Technical Preview phase is completed.
 - Fix a libicalval crash in cleanVObject
 - METHOD:DECLINECOUNTER must have DTEND or DURATION
 - Handle if DTEND and DURATION are both missing
-- Improved FindICU (copied from official CMake.  see files in cmake/Kitware)
+- Improved FindICU (copied from official CMake. see files in cmake/Kitware)
 - Buildsystem fixes (especially for the Ninja generator)
 - Built-in timezones updated to tzdata2021e
 
@@ -468,7 +470,7 @@ until the Technical Preview phase is completed.
 - New CMake option ENABLE_GTK_DOC for disabling the libical-glib developer documentation
 - GObject Introspection - use $MAJOR-0 versioning
 - libical-glib API is considered unstable, define LIBICAL_GLIB_UNSTABLE_API=1 before
-   including <libical-glib/libical-glib.h> to be able to use it.
+  including <libical-glib/libical-glib.h> to be able to use it.
 - Built-in timezones updated to tzdata2019a
 - De-fuzzifications and Coverity fixes
 
@@ -567,7 +569,9 @@ until the Technical Preview phase is completed.
 - [Bug] Properly skip bogus dates (e.g. 2/30, 4/31) in RRULE:FREQ=MONTHLY
 - [Bug] Properly handle RRULE:FREQ=MONTHLY;BYDAY;BYMONTHDAY when DTSTART isn't on BYDAY
 - [Bug] Fix RRULE:FREQ=YEARLY;BYDAY;BYWEEKNO - MUST use ISO weeks
+
 <!-- markdownlint-disable MD052 -->
+
 - [Bug] Properly skip bogus dates (e.g. 2/29) in RRULE:FREQ=YEARLY[;BYMONTH][;BYMONTHDAY]
 
 - [New] Update tzdata to version 2014g
