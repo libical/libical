@@ -76,7 +76,7 @@ struct icalparameter_map {
                 *is_multivalued =
                     (int)(parameter_map[i].flags & ICAL_PARAMETER_IS_MULTIVALUED);
             }
-            return (parameter_map[i].value_kind);
+            return parameter_map[i].value_kind;
         }
     }
 

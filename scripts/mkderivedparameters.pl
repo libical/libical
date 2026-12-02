@@ -372,7 +372,7 @@ sub insert_code
           if !exists $no_xname{$uc};
 
         $charorenum =
-"    icalerror_check_arg((param != 0), \"param\");\n    if (!param) {\n        return ${ucprefix}_${uc}_NONE;\n    }\n$xrange\n    return ($type)(param->data);";
+"    icalerror_check_arg((param != 0), \"param\");\n    if (!param) {\n        return ${ucprefix}_${uc}_NONE;\n    }\n$xrange\n    return ($type)param->data;";
 
         $pointer_check =
 "    icalerror_check_arg_rz(v >= ${ucprefix}_${uc}_X, \"v\");\n    icalerror_check_arg_rz(v < ${ucprefix}_${uc}_NONE, \"v\");";

@@ -381,7 +381,7 @@ $set_kind_check\
         return $null_ret;\
     }\n";
       print
-"    return ${retString}(((struct ${lcprefix}value_impl *)value)->data.v_${union_data});\n}\n";
+"    return ${retString}((struct ${lcprefix}value_impl *)value)->data.v_${union_data};\n}\n";
 
     } elsif ($opt_h && $autogen) {
 
