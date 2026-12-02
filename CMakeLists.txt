@@ -84,7 +84,7 @@
 #
 # -DLIBICAL_BUILD_VZIC=[true|false]
 #  Set to build the vzic tool to generate zoneinfo files from the Olson timezone database (requires glib and pkgconfig)
-#  Default=false
+#  Default=false (currently always false on Windows)
 #  (Refer to the top of vzic/CMakeLists.txt for variables and options related to building vzic.)
 #
 # -DLIBICAL_BUILD_TESTING_BIGFUZZ=[true|false]
@@ -681,6 +681,20 @@ libical_deprecated_option(
   Requires glib ${MIN_GLIB} and libxml ${MIN_LIBXML} development packages or higher."
   True
 )
+
+libical_option(
+  LIBICAL_BUILD_VZIC
+  "Build the vzic tool to generate zoneinfo files from the Olson timezone database"
+  False
+)
+
+if(LIBICAL_BUILD_VZIC)
+  if(WIN32)
+    message(NOTICE "Currently unable to build vzic on Windows. Setting LIBICAL_BUILD_VZIC to False.")
+    set(LIBICAL_BUILD_VZIC False)
+  endif()
+endif()
+
 if(LIBICAL_GLIB OR LIBICAL_BUILD_VZIC)
   if(NOT PKG_CONFIG_FOUND)
     message(
@@ -1104,11 +1118,6 @@ else()
   set(LIBICAL_GLIB_BUILD_DOCS)
 endif()
 
-libical_option(
-  LIBICAL_BUILD_VZIC
-  "Build the vzic tool to generate zoneinfo files from the Olson timezone database"
-  False
-)
 if(LIBICAL_BUILD_VZIC)
   add_subdirectory(vzic)
 endif()
