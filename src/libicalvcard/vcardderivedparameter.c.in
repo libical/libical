@@ -78,7 +78,7 @@ vcardvalue_kind vcardparameter_kind_value_kind(const vcardparameter_kind kind,
                 *is_multivalued =
                     (parameter_map[i].flags & VCARD_PARAMETER_IS_MULTIVALUED);
             }
-            return (parameter_map[i].value_kind);
+            return parameter_map[i].value_kind;
         }
     }
 
