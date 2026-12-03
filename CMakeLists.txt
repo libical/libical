@@ -169,28 +169,13 @@ set(
   -DTEST_MAX_MEMORY=1073741824 # max memory to allow when building with MEMORY_CONSISTENCY
 )
 
-if(WINCE)
-  find_package(Wcecompat REQUIRED)
-  include_directories(${WCECOMPAT_INCLUDE_DIR})
-  set(
-    CMAKE_REQUIRED_INCLUDES
-    ${CMAKE_REQUIRED_INCLUDES}
-    ${WCECOMPAT_INCLUDE_DIR}
-  )
-  set(
-    CMAKE_REQUIRED_LIBRARIES
-    ${CMAKE_REQUIRED_LIBRARIES}
-    ${WCECOMPAT_LIBRARIES}
-  )
-endif()
-
 set(LIBICAL_LIB_MAJOR_SOVERSION "4")
 set(LIBICAL_LIB_MINOR_SOVERSION "1")
 set(LIBICAL_LIB_SOVERSION_STRING "${LIBICAL_LIB_MAJOR_SOVERSION}.${LIBICAL_LIB_MINOR_SOVERSION}")
 
 set(PROJECT_VERSION "4.1")
 
-# library build types
+# The default library build type is shared. use LIBICAL_STATIC to build static libraries instead.
 set(LIBRARY_TYPE SHARED)
 
 # Print message and error exit for these options that are no longer supported
@@ -199,7 +184,7 @@ libical_removed_option(ICAL_ALLOW_EMPTY_PROPERTIES)
 libical_removed_option(ICAL_ERRORS_ARE_FATAL)
 ########################################################
 
-libical_option(LIBICAL_DEVMODE "Developer mode" False)
+libical_option(LIBICAL_DEVMODE "Build in developer mode." False)
 if(LIBICAL_DEVMODE)
   # generate compile_commands.json
   set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
@@ -237,11 +222,17 @@ if(LIBICAL_STATIC)
   set(LIBRARY_TYPE STATIC)
 endif()
 
-add_feature_info(
-  "Build type"
-  ${LIBICAL_STATIC}
-  "build static libraries"
+libical_deprecated_option(
+  ENABLE_LTO_BUILD
+  CMAKE_INTERPROCEDURAL_OPTIMIZATION
+  "Build a link-time optimized version."
+  False
 )
+if(CMAKE_INTERPROCEDURAL_OPTIMIZATION)
+  include(CheckIPOSupported)
+  # A fatal error is issued if IPO not supported by the compiler
+  check_ipo_supported()
+endif()
 
 include(GenerateExportHeader)
 
@@ -256,17 +247,18 @@ if(LIBICAL_CXX_BINDINGS)
     list(APPEND LIBICAL_C_DEFINITIONS -DLIBICAL_CXX_BINDINGS)
   else()
     message(
-      NOTICE
+      FATAL_ERROR
       "Building the C++ bindings is not possible since a C++ compiler could not be found. "
-      "Turning-off C++ bindings."
+      "Please install a C++ compiler and try again. "
+      "Otherwise, disable C++ binding generation using the -DLIBICAL_CXX_BINDINGS=False CMake option."
     )
-    set(LIBICAL_CXX_BINDINGS False)
   endif()
+else()
 endif()
 add_feature_info(
   "Option LIBICAL_CXX_BINDINGS"
   LIBICAL_CXX_BINDINGS
-  "build the C++ bindings. Requires a C++ compiler"
+  "Build the C++ bindings."
 )
 
 libical_option(LIBICAL_JAVA_BINDINGS "Build the Java bindings. Requires java compiler" True)
@@ -324,7 +316,7 @@ endif()
 add_feature_info(
   "Option LIBICAL_JAVA_BINDINGS"
   LIBICAL_JAVA_BINDINGS
-  "build the Java bindings. Requires a java compiler"
+  "Build the Java bindings."
 )
 
 # must have Perl to create the derived stuff
@@ -423,7 +415,7 @@ set_package_properties(
 add_feature_info(
   "Berkeley DB storage support"
   BerkeleyDB_FOUND
-  "build in support for Berkeley DB storage"
+  "Build in support for Berkeley DB storage."
 )
 set(BDB_FOUND False)
 if(BerkeleyDB_FOUND)
@@ -481,6 +473,21 @@ if(WIN32)
   )
 endif()
 
+if(WINCE)
+  find_package(Wcecompat REQUIRED)
+  include_directories(${WCECOMPAT_INCLUDE_DIR})
+  set(
+    CMAKE_REQUIRED_INCLUDES
+    ${CMAKE_REQUIRED_INCLUDES}
+    ${WCECOMPAT_INCLUDE_DIR}
+  )
+  set(
+    CMAKE_REQUIRED_LIBRARIES
+    ${CMAKE_REQUIRED_LIBRARIES}
+    ${WCECOMPAT_LIBRARIES}
+  )
+endif()
+
 # define icaltime_t
 libical_option(
   LIBICAL_ENABLE_64BIT_ICALTIME_T
@@ -511,7 +518,6 @@ else()
 endif()
 
 # Use GNUInstallDirs
-
 include(GNUInstallDirs)
 set(BIN_INSTALL_DIR ${CMAKE_INSTALL_BINDIR} CACHE STRING "User executables directory name" FORCE)
 set(LIB_INSTALL_DIR ${CMAKE_INSTALL_LIBDIR} CACHE STRING "Library directory name" FORCE)
@@ -1011,30 +1017,24 @@ mark_as_advanced(LIBICAL_DEVMODE_SYNCMODE_THREADLOCAL)
 libical_deprecated_option(
   LIBICAL_SYNCMODE_THREADLOCAL
   LIBICAL_DEVMODE_SYNCMODE_THREADLOCAL
-  "Mark global variables as thread-local."
+  "(Developer-only) Mark global variables as thread-local."
   False
 )
 
-libical_deprecated_option(
-  ENABLE_LTO_BUILD
-  CMAKE_INTERPROCEDURAL_OPTIMIZATION
-  "Build a link-time optimized version."
-  False
-)
-if(CMAKE_INTERPROCEDURAL_OPTIMIZATION)
-  include(CheckIPOSupported)
-  # A fatal error is issued if IPO not supported by the compiler
-  check_ipo_supported()
-endif()
-
-libical_option(LIBICAL_BUILD_TESTING "Build tests." False)
-# Always build the test suite in developer-mode
-if(LIBICAL_DEVMODE)
-  set(LIBICAL_BUILD_TESTING True)
-endif()
-libical_option(LIBICAL_BUILD_TESTING_BIGFUZZ "Build fuzzer tests" False)
-libical_option(LIBICAL_BUILD_TESTING_LONGRUNNING "Build long running tests" False)
 libical_option(LIBICAL_BUILD_EXAMPLES "Build examples." True)
+
+libical_option(LIBICAL_BUILD_TESTING_BIGFUZZ "Build fuzzer tests." False)
+libical_option(LIBICAL_BUILD_TESTING_LONGRUNNING "Build long running tests." False)
+if(LIBICAL_DEVMODE OR LIBICAL_BUILD_TESTING_BIGFUZZ OR LIBICAL_BUILD_TESTING_LONGRUNNING)
+  set(LIBICAL_BUILD_TESTING True)
+  add_feature_info(
+    "Option LIBICAL_BUILD_TESTING"
+    LIBICAL_BUILD_TESTING
+    "Build tests are automatically enabled due to developer-mode or other test options."
+  )
+else()
+  libical_option(LIBICAL_BUILD_TESTING "Build tests." False)
+endif()
 
 ########### Configure pkg-config variables #########
 
@@ -1082,7 +1082,7 @@ if(USE_BUILTIN_TZDATA)
   add_subdirectory(zoneinfo)
 endif()
 
-libical_deprecated_option(ICAL_BUILD_DOCS LIBICAL_BUILD_DOCS "Build documentation" True)
+libical_deprecated_option(ICAL_BUILD_DOCS LIBICAL_BUILD_DOCS "Build documentation." True)
 if(LIBICAL_BUILD_DOCS)
   if(LIBICAL_GLIB_BUILD_DOCS)
     if(LIBICAL_STATIC)
