@@ -27,14 +27,16 @@ cmake -S  .. -G Ninja -DCMAKE_BUILD_TYPE=Debug -DLIBICAL_STATIC=OFF -DLIBICAL_EN
 ninja --verbose || goto :error
 ninja test || goto :error
 
+cd ..
 rmdir %BDIR% /s /q
+exit /b 0
 
 :error
+cd ..
 set JAVA_HOME=
 set VCPKG_ROOT=
 set CMAKE_VERSION4_OPTIONS=
 set "PATH=%SAVEPATH%"
 set SAVEPATH=
 set BDIR=
-cd ..
 exit /b %errorlevel%
