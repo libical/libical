@@ -2077,7 +2077,7 @@ icalarray *icalrecurrencetype_rscale_supported_calendars(void)
     icalarray *calendars = icalarray_new(sizeof(const char **), 1);
     const char *cal = "GREGORIAN";
 
-    icalarray_append(calendars, &cal);
+    icalarray_append(calendars, (const void *)&cal);
 
     return calendars;
 }
@@ -2282,7 +2282,7 @@ static void increment_second(icalrecur_iterator *impl, int inc)
 
 static bool initialize_rscale(icalrecur_iterator *impl)
 {
-    if (impl->rule->rscale && strcasecmp(impl->rule->rscale, "GREGORIAN")) {
+    if (impl->rule->rscale && (strcasecmp(impl->rule->rscale, "GREGORIAN") != 0)) {
         icalerror_set_errno(ICAL_UNIMPLEMENTED_ERROR);
         return false;
     }
