@@ -40,6 +40,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
     which expanded to the wrong dates and could not be parsed back, and a rule such as
     `MP1 1+ 2+ MO #3` kept only the last position/weekday pair (`BYDAY=2MO`).
 
+- libicalvcard:
+  - `vcardcomponent_normalize()` and `vcardproperty_get_parameter_as_string_r()` no longer
+    dereference NULL when an INTEGER parameter such as `PREF=0` or `INDEX=0` has no string
+    form. Those values made `vcardparameter_as_vcard_string_r()` return NULL, which was
+    then passed to `strcmp()` or `strchr()`.
+
 ## [4.0.9] - Unreleased
 
 - libical, libicalvcard:

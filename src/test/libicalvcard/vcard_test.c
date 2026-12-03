@@ -637,6 +637,48 @@ static void test_non_ascii_ctype(void)
     vcardcomponent_free(card);
 }
 
+static void test_unrepresentable_param_value(void)
+{
+    /* PREF=0, PREF=., and INDEX=0 leave a parameter with no string form.
+       Normalizing or looking up such a parameter must not pass NULL to
+       strcmp()/strchr(). INDEX=0 alone does not call param_compare;
+       INDEX=0;LANGUAGE=en does. */
+    const char *str =
+        "BEGIN:VCARD\r\n"
+        "VERSION:4.0\r\n"
+        "FN:foo\r\n"
+        "TEL;PREF=0;TYPE=work:tel:+1-555-0100\r\n"
+        "EMAIL;TYPE=home;PREF=.:foo@example.com\r\n"
+        "NOTE;INDEX=0;LANGUAGE=en:hello\r\n"
+        "END:VCARD\r\n";
+    vcardcomponent *card = vcardparser_parse_string(str);
+    vcardproperty *prop;
+
+    assert(card);
+    prop = vcardcomponent_get_first_property(card, VCARD_TEL_PROPERTY);
+    assert(prop);
+    assert(vcardproperty_get_parameter_as_string_r(prop, "PREF") == NULL);
+
+    prop = vcardcomponent_get_first_property(card, VCARD_NOTE_PROPERTY);
+    assert(prop);
+    assert(vcardproperty_get_parameter_as_string_r(prop, "INDEX") == NULL);
+    assert(vcardproperty_get_first_parameter(prop, VCARD_LANGUAGE_PARAMETER));
+
+    vcardcomponent_normalize(card);
+
+    prop = vcardcomponent_get_first_property(card, VCARD_EMAIL_PROPERTY);
+    assert(prop);
+    assert(vcardproperty_get_parameter_as_string_r(prop, "PREF") == NULL);
+    assert(vcardproperty_get_first_parameter(prop, VCARD_TYPE_PARAMETER));
+
+    prop = vcardcomponent_get_first_property(card, VCARD_NOTE_PROPERTY);
+    assert(prop);
+    assert(vcardproperty_get_parameter_as_string_r(prop, "INDEX") == NULL);
+    assert(vcardproperty_get_first_parameter(prop, VCARD_LANGUAGE_PARAMETER));
+
+    vcardcomponent_free(card);
+}
+
 int main(int argc, const char **argv)
 {
     vcardcomponent *card;
@@ -666,6 +708,7 @@ int main(int argc, const char **argv)
     test_clone_textlist();
     test_independent_text_list_limit();
     test_non_ascii_ctype();
+    test_unrepresentable_param_value();
 
     vcardcomponent_free(card);
 
