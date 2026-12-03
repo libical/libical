@@ -178,6 +178,10 @@ void icalpvl_unshift(icalpvl_list L, void *d)
 {
     struct icalpvl_elem_t *E = icalpvl_new_element(d, L->head, 0);
 
+    if (E == 0) {
+        return;
+    }
+
     if (E->next != 0) {
         /* Link the head node to it */
         E->next->prior = E;
@@ -223,6 +227,10 @@ void *icalpvl_shift(icalpvl_list L)
 void icalpvl_push(icalpvl_list L, void *d)
 {
     struct icalpvl_elem_t *E = icalpvl_new_element(d, 0, L->tail);
+
+    if (E == 0) {
+        return;
+    }
 
     /* These are done in icalpvl_new_element
        E->next = 0;
@@ -270,8 +278,6 @@ void icalpvl_insert_ordered(icalpvl_list L, icalpvl_comparef f, void *d)
 {
     struct icalpvl_elem_t *P;
 
-    L->count++;
-
     /* Empty list, add to head */
 
     if (L->head == 0) {
@@ -315,8 +321,6 @@ void icalpvl_insert_after(icalpvl_list L, icalpvl_elem P, void *d)
 {
     struct icalpvl_elem_t *E = 0;
 
-    L->count++;
-
     if (P == 0) {
         icalpvl_unshift(L, d);
         return;
@@ -324,13 +328,21 @@ void icalpvl_insert_after(icalpvl_list L, icalpvl_elem P, void *d)
 
     if (P == L->tail) {
         E = icalpvl_new_element(d, 0, P);
+        if (E == 0) {
+            return;
+        }
         L->tail = E;
         E->prior->next = E;
     } else {
         E = icalpvl_new_element(d, P->next, P);
+        if (E == 0) {
+            return;
+        }
         E->next->prior = E;
         E->prior->next = E;
     }
+
+    L->count++;
 }
 
 /**
@@ -345,8 +357,6 @@ void icalpvl_insert_before(icalpvl_list L, icalpvl_elem P, void *d)
 {
     struct icalpvl_elem_t *E = 0;
 
-    L->count++;
-
     if (P == 0) {
         icalpvl_unshift(L, d);
         return;
@@ -354,13 +364,21 @@ void icalpvl_insert_before(icalpvl_list L, icalpvl_elem P, void *d)
 
     if (P == L->head) {
         E = icalpvl_new_element(d, P, 0);
+        if (E == 0) {
+            return;
+        }
         E->next->prior = E;
         L->head = E;
     } else {
         E = icalpvl_new_element(d, P, P->prior);
+        if (E == 0) {
+            return;
+        }
         E->prior->next = E;
         E->next->prior = E;
     }
+
+    L->count++;
 }
 
 /**

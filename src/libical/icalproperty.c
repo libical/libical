@@ -57,6 +57,10 @@ LIBICAL_ICAL_EXPORT struct icalproperty_impl *icalproperty_new_impl(icalproperty
     prop->id = ICAL_STRUCTURE_TYPE_PROPERTY;
     prop->kind = kind;
     prop->parameters = icalpvl_newlist();
+    if (!prop->parameters) {
+        icalmemory_free_buffer(prop);
+        return 0;
+    }
 
     return prop;
 }
@@ -950,6 +954,10 @@ void icalproperty_normalize(icalproperty *prop)
     icalproperty_kind prop_kind = icalproperty_isa(prop);
     icalpvl_list sorted_params = icalpvl_newlist();
     icalparameter *param;
+
+    if (!sorted_params) {
+        return;
+    }
 
     /* Normalize parameters into sorted list */
     while ((param = icalpvl_pop(prop->parameters)) != 0) {
