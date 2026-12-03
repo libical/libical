@@ -340,6 +340,25 @@ if(CMAKE_CL_64)
   )
 endif()
 
+# iconv is highly recommended for utf8 support in vcal
+find_package(Iconv)
+set_package_properties(
+  Iconv
+  PROPERTIES
+    TYPE
+      RECOMMENDED
+    PURPOSE
+      "Required for UTF8 support in libicalvcal."
+)
+add_feature_info(
+  "UTF8 support in libicalvcal"
+  Iconv_FOUND
+  "build in UTF8 support in libicalvcal"
+)
+if(Iconv_FOUND)
+  set(HAVE_ICONV 1)
+endif()
+
 # libicu is highly recommended for RSCALE support
 #  libicu can be found at https://icu.unicode.org
 #  RSCALE info at https://datatracker.ietf.org/doc/html/rfc7529

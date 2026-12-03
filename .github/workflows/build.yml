@@ -93,7 +93,7 @@ jobs:
     steps:
       - uses: actions/checkout@v2
       - name: Install dependencies
-        run: brew install pkg-config ninja glib libxml2 icu4c berkeley-db
+        run: brew install pkg-config ninja glib libxml2 icu4c libiconv berkeley-db
       - name: Configure project
         run: |
           export PKG_CONFIG_PATH=/opt/homebrew/opt/libxml2/lib/pkgconfig:/opt/homebrew/opt/lib/pkgconfig
@@ -117,7 +117,7 @@ jobs:
     steps:
       - uses: actions/checkout@v2
       - name: Install dependencies
-        run: brew install pkg-config ninja glib libxml2 icu4c berkeley-db
+        run: brew install pkg-config ninja glib libxml2 icu4c libiconv berkeley-db
       - name: Configure project
         run: |
           export PKG_CONFIG_PATH=/opt/homebrew/opt/libxml2/lib/pkgconfig:/opt/homebrew/opt/lib/pkgconfig
