@@ -100,7 +100,18 @@ static icalcomponent *icalcomponent_new_impl(icalcomponent_kind kind)
     comp->id = ICAL_STRUCTURE_TYPE_COMPONENT;
     comp->kind = kind;
     comp->properties = icalpvl_newlist();
+    if (!comp->properties) {
+        icalmemory_free_buffer(comp);
+        return 0;
+    }
+
     comp->components = icalpvl_newlist();
+    if (!comp->components) {
+        icalpvl_free(comp->properties);
+        icalmemory_free_buffer(comp);
+        return 0;
+    }
+
     comp->timezones_sorted = 1;
 
     return comp;
@@ -1343,6 +1354,10 @@ static const struct icalcomponent_kind_map component_map[] = {
 bool icalcomponent_kind_is_valid(const icalcomponent_kind kind)
 {
     int i = 0;
+
+    if (kind == ICAL_NO_COMPONENT) {
+        return false;
+    }
 
     do {
         if (component_map[i].kind == kind) {
@@ -2904,7 +2919,15 @@ void icalcomponent_normalize(icalcomponent *comp)
     }
 
     sorted_props = icalpvl_newlist();
+    if (!sorted_props) {
+        return;
+    }
+
     sorted_comps = icalpvl_newlist();
+    if (!sorted_comps) {
+        icalpvl_free(sorted_props);
+        return;
+    }
 
     /* oss-fuzz sets the cpu timeout at 60 seconds.
      * In order to meet that requirement we need to cap the number of properties.

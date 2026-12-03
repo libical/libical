@@ -26,6 +26,7 @@
 #include "libical/ical.h"
 #include "libical/icaldate_p.h"
 #include "libical/icallangbind_p.h"
+#include "libical/icalpvl_p.h"
 #include "libical/icaltime_p.h"
 #include "libicalss/icalss.h"
 #include "libicalvcal/icalvcal.h"
@@ -1497,6 +1498,151 @@ static void test_memory(void)
     }
 }
 
+static int test_pvl_compare(void *a, void *b)
+{
+    const int left = *(int *)a;
+    const int right = *(int *)b;
+
+    return (left > right) - (left < right);
+}
+
+static void test_allocation_failures(void)
+{
+    const bool estate = icalerror_get_errors_are_fatal();
+    icalcomponent *comp;
+    icalproperty *prop;
+    icalparser *parser;
+
+    icalerror_set_errors_are_fatal(false);
+
+    testmalloc_set_max_successful_allocs(1);
+    comp = icalcomponent_new(ICAL_VEVENT_COMPONENT);
+    testmalloc_set_max_successful_allocs(-1);
+    ok("component constructor handles first list allocation failure", comp == NULL);
+
+    testmalloc_set_max_successful_allocs(2);
+    comp = icalcomponent_new(ICAL_VEVENT_COMPONENT);
+    testmalloc_set_max_successful_allocs(-1);
+    ok("component constructor handles second list allocation failure", comp == NULL);
+
+    testmalloc_set_max_successful_allocs(1);
+    prop = icalproperty_new(ICAL_SUMMARY_PROPERTY);
+    testmalloc_set_max_successful_allocs(-1);
+    ok("property constructor handles list allocation failure", prop == NULL);
+
+    testmalloc_set_max_successful_allocs(1);
+    parser = icalparser_new();
+    testmalloc_set_max_successful_allocs(-1);
+    ok("parser constructor handles list allocation failure", parser == NULL);
+
+    comp = icalcomponent_new(ICAL_VEVENT_COMPONENT);
+    icalcomponent_add_property(comp, icalproperty_new_summary("summary"));
+    icalcomponent_add_component(comp, icalcomponent_new(ICAL_VALARM_COMPONENT));
+
+    testmalloc_set_max_successful_allocs(0);
+    icalcomponent_normalize(comp);
+    testmalloc_set_max_successful_allocs(-1);
+    int_is("component unchanged when first normalization list allocation fails",
+           icalcomponent_count_properties(comp, ICAL_ANY_PROPERTY), 1);
+    int_is("component children unchanged when first normalization list allocation fails",
+           icalcomponent_count_components(comp, ICAL_ANY_COMPONENT), 1);
+
+    testmalloc_set_max_successful_allocs(1);
+    icalcomponent_normalize(comp);
+    testmalloc_set_max_successful_allocs(-1);
+    int_is("component unchanged when second normalization list allocation fails",
+           icalcomponent_count_properties(comp, ICAL_ANY_PROPERTY), 1);
+    int_is("component children unchanged when second normalization list allocation fails",
+           icalcomponent_count_components(comp, ICAL_ANY_COMPONENT), 1);
+    icalcomponent_free(comp);
+
+    prop = icalproperty_new_summary("summary");
+    icalproperty_add_parameter(prop, icalparameter_new_language("en"));
+    testmalloc_set_max_successful_allocs(0);
+    icalproperty_normalize(prop);
+    testmalloc_set_max_successful_allocs(-1);
+    int_is("property unchanged when normalization list allocation fails",
+           icalproperty_count_parameters(prop), 1);
+    icalproperty_free(prop);
+
+#if defined(USE_BUILTIN_TZDATA)
+    {
+        const bool builtin = icaltimezone_get_builtin_tzdata();
+        icaltimezone *zone;
+
+        icaltimezone_free_builtin_timezones();
+        icaltimezone_set_builtin_tzdata(true);
+        zone = icaltimezone_get_builtin_timezone("America/New_York");
+        ok("builtin timezone is available", zone != NULL);
+        if (zone) {
+            testmalloc_set_max_successful_allocs(1);
+            comp = icaltimezone_get_component(zone);
+            testmalloc_set_max_successful_allocs(-1);
+            ok("timezone loader handles parser allocation failure", comp == NULL);
+        }
+        icaltimezone_free_builtin_timezones();
+        icaltimezone_set_builtin_tzdata(builtin);
+    }
+#endif
+
+    icalerror_clear_errno();
+    icalerror_set_errors_are_fatal(estate);
+}
+
+static void test_pvl_insertions(void)
+{
+    const bool estate = icalerror_get_errors_are_fatal();
+    icalpvl_list list = icalpvl_newlist();
+    int zero = 0;
+    int one = 1;
+    int two = 2;
+    int three = 3;
+    int four = 4;
+
+    icalerror_set_errors_are_fatal(false);
+
+    icalpvl_insert_ordered(list, test_pvl_compare, &two);
+    icalpvl_insert_ordered(list, test_pvl_compare, &one);
+    icalpvl_insert_ordered(list, test_pvl_compare, &three);
+    int_is("ordered insertions increment the list count once", icalpvl_count(list), 3);
+
+    icalpvl_insert_before(list, NULL, &zero);
+    int_is("insertion before NULL increments the list count once", icalpvl_count(list), 4);
+
+    icalpvl_insert_after(list, NULL, &four);
+    int_is("insertion after NULL increments the list count once", icalpvl_count(list), 5);
+    ok("insertion after NULL adds the new head", icalpvl_data(icalpvl_head(list)) == &four);
+
+    testmalloc_set_max_successful_allocs(0);
+    icalpvl_unshift(list, &zero);
+    testmalloc_set_max_successful_allocs(-1);
+    int_is("failed unshift leaves the list unchanged", icalpvl_count(list), 5);
+
+    testmalloc_set_max_successful_allocs(0);
+    icalpvl_push(list, &zero);
+    testmalloc_set_max_successful_allocs(-1);
+    int_is("failed push leaves the list unchanged", icalpvl_count(list), 5);
+
+    testmalloc_set_max_successful_allocs(0);
+    icalpvl_insert_before(list, icalpvl_head(list), &zero);
+    testmalloc_set_max_successful_allocs(-1);
+    int_is("failed insert before leaves the list unchanged", icalpvl_count(list), 5);
+
+    testmalloc_set_max_successful_allocs(0);
+    icalpvl_insert_after(list, icalpvl_tail(list), &zero);
+    testmalloc_set_max_successful_allocs(-1);
+    int_is("failed insert after leaves the list unchanged", icalpvl_count(list), 5);
+
+    testmalloc_set_max_successful_allocs(0);
+    icalpvl_insert_ordered(list, test_pvl_compare, &zero);
+    testmalloc_set_max_successful_allocs(-1);
+    int_is("failed ordered insertion leaves the list unchanged", icalpvl_count(list), 5);
+
+    icalpvl_free(list);
+    icalerror_clear_errno();
+    icalerror_set_errors_are_fatal(estate);
+}
+
 static void test_dirset(void)
 {
     icalcomponent *c;
@@ -2180,6 +2326,11 @@ static void test_duration(void)
     int_is("PT10H10M10S", icaldurationtype_as_utc_seconds(d), 36610);
 
     icalerror_set_errors_are_fatal(false);
+
+    icalerror_clear_errno();
+    d = icaldurationtype_from_string(NULL);
+    ok("NULL is a bad duration", icaldurationtype_is_bad_duration(d));
+    ok("NULL duration is malformed", icalerrno == ICAL_MALFORMEDDATA_ERROR);
 
     /* Test conversion of bad input */
 
@@ -6272,6 +6423,12 @@ static void test_kind_to_string(void)
        icalproperty_kind_is_valid(ICAL_VOTER_PROPERTY));
     ok("PROPERTY_KIND ICAL_NO_PROPERTY is valid",
        icalproperty_kind_is_valid(ICAL_NO_PROPERTY));
+
+    // component testing
+    ok("COMPONENT_KIND ICAL_NO_COMPONENT is invalid",
+       !icalcomponent_kind_is_valid(ICAL_NO_COMPONENT));
+    ok("ICAL_NO_COMPONENT cannot be constructed",
+       icalcomponent_new(ICAL_NO_COMPONENT) == NULL);
 }
 
 static void test_string_to_kind(void)
@@ -9599,6 +9756,8 @@ int main(int argc, const char *argv[])
     test_run("Create Components with vaargs", create_new_component_with_va_args, do_test,
              do_header);
     test_run("Test Memory", test_memory, do_test, do_header);
+    test_run("Test allocation failures", test_allocation_failures, do_test, do_header);
+    test_run("Test PVL insertions", test_pvl_insertions, do_test, do_header);
     test_run("Test Attachment", test_attach, do_test, do_header);
     test_run("Test CalDAV Attachment", test_attach_caldav, do_test, do_header);
     test_run("Test Attachment with URL", test_attach_url, do_test, do_header);
