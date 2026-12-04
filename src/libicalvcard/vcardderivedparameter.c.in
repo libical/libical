@@ -231,7 +231,7 @@ bool vcardparameter_set_value_from_string_ok(vcardparameter *param,
     if (param->value_kind == VCARD_INTEGER_VALUE) {
         char *v_end;
         const long tmpl = strtol(val, &v_end, 10);
-        if (!isdigit((unsigned char)*val) || *v_end) {
+        if (!isdigit((unsigned char)*val) || *v_end || tmpl == 0) {
             return false;
         }
 
