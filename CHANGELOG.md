@@ -41,10 +41,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
     `MP1 1+ 2+ MO #3` kept only the last position/weekday pair (`BYDAY=2MO`).
 
 - libicalvcard:
-  - `vcardcomponent_normalize()` and `vcardproperty_get_parameter_as_string_r()` no longer
-    dereference NULL when an INTEGER parameter such as `PREF=0` or `INDEX=0` has no string
-    form. Those values made `vcardparameter_as_vcard_string_r()` return NULL, which was
-    then passed to `strcmp()` or `strchr()`.
+  - INTEGER parameters such as `PREF=0` and `INDEX=0` are now written as `0` instead of
+    being treated as unset. The parser rejects a non-digit value for an INTEGER parameter
+    (for example `PREF=.`) and removes that property, without leaving a second
+    empty-name parse error for the rest of the line. Previously those cases made
+    `vcardparameter_as_vcard_string_r()` return NULL, which crashed
+    `vcardcomponent_normalize()` and `vcardproperty_get_parameter_as_string_r()`.
 
 ## [4.0.9] - Unreleased
 

@@ -18,12 +18,14 @@
 #include "vcardderivedparameter.h"
 #include "vcardderivedvalue.h"
 #include "vcardparameter.h"
+#include "vcardparameter_p.h"
 #include "vcardparameterimpl.h"
 #include "vcardenumarray.h"
 #include "vcardstrarray.h"
 #include "icalerror_p.h"
 #include "icalmemory.h"
 
+#include <ctype.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -220,18 +222,20 @@ int vcardparameter_string_to_enum(const char *str)
     return _vcardparameter_string_to_enum(str, VCARD_ANY_PARAMETER);
 }
 
-void vcardparameter_set_value_from_string(vcardparameter *param,
-                                          const char *val)
+bool vcardparameter_set_value_from_string_ok(vcardparameter *param,
+                                             const char *val)
 {
-    icalerror_check_arg_rv((param != 0), "param");
-    icalerror_check_arg_rv((val != 0), "val");
+    icalerror_check_arg_rx((param != 0), "param", false);
+    icalerror_check_arg_rx((val != 0), "val", false);
 
     if (param->value_kind == VCARD_INTEGER_VALUE) {
         char *v_end;
         const long tmpl = strtol(val, &v_end, 10);
-        if (val != v_end) {
-            param->data = tmpl;
+        if (!isdigit((unsigned char)*val) || *v_end) {
+            return false;
         }
+
+        param->data = tmpl;
     } else if (param->value_kind == VCARD_DATEANDORTIME_VALUE) {
         ((struct vcardparameter_impl *)param)->date = vcardtime_from_string(val, 0);
 
@@ -257,6 +261,14 @@ void vcardparameter_set_value_from_string(vcardparameter *param,
             vcardparameter_set_xvalue(param, val);
         }
     }
+
+    return true;
+}
+
+void vcardparameter_set_value_from_string(vcardparameter *param,
+                                          const char *val)
+{
+    (void)vcardparameter_set_value_from_string_ok(param, val);
 }
 
 void vcardparameter_add_value_from_string(vcardparameter *param,
@@ -304,7 +316,10 @@ vcardparameter *vcardparameter_new_from_value_string(vcardparameter_kind kind,
         return 0;
     }
 
-    vcardparameter_set_value_from_string(param, val);
+    if (!vcardparameter_set_value_from_string_ok(param, val)) {
+        vcardparameter_free(param);
+        return 0;
+    }
 
     return param;
 }

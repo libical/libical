@@ -639,10 +639,10 @@ static void test_non_ascii_ctype(void)
 
 static void test_unrepresentable_param_value(void)
 {
-    /* PREF=0, PREF=., and INDEX=0 leave a parameter with no string form.
-       Normalizing or looking up such a parameter must not pass NULL to
-       strcmp()/strchr(). INDEX=0 alone does not call param_compare;
-       INDEX=0;LANGUAGE=en does. */
+    /* PREF=0 and INDEX=0 must round-trip as "0". A non-digit INTEGER
+       parameter such as PREF=. is rejected and the whole property is
+       removed. INDEX=0;LANGUAGE=en still exercises normalize with two
+       parameters. Use the non-_r getters so the test does not leak. */
     const char *str =
         "BEGIN:VCARD\r\n"
         "VERSION:4.0\r\n"
@@ -655,28 +655,62 @@ static void test_unrepresentable_param_value(void)
     vcardproperty *prop;
 
     assert(card);
+
+    /* PREF=. is rejected at parse time; the EMAIL property is removed.
+       eatline keeps that to a single X-LIC-ERROR (no leftover empty-name
+       property parse error). */
+    assert(vcardcomponent_get_first_property(card, VCARD_EMAIL_PROPERTY) == NULL);
+    {
+        int nerr = 0;
+
+        for (prop = vcardcomponent_get_first_property(card, VCARD_XLICERROR_PROPERTY);
+             prop;
+             prop = vcardcomponent_get_next_property(card, VCARD_XLICERROR_PROPERTY)) {
+            vcardparameter *errtype =
+                vcardproperty_get_first_parameter(prop, VCARD_XLICERRORTYPE_PARAMETER);
+
+            nerr++;
+            assert(errtype);
+            assert(vcardparameter_get_xlicerrortype(errtype) ==
+                   VCARD_XLICERRORTYPE_PARAMETERVALUEPARSEERROR);
+        }
+        assert(nerr == 1);
+    }
+
     prop = vcardcomponent_get_first_property(card, VCARD_TEL_PROPERTY);
     assert(prop);
-    assert(vcardproperty_get_parameter_as_string_r(prop, "PREF") == NULL);
+    assert_str_equals("0", vcardproperty_get_parameter_as_string(prop, "PREF"));
 
     prop = vcardcomponent_get_first_property(card, VCARD_NOTE_PROPERTY);
     assert(prop);
-    assert(vcardproperty_get_parameter_as_string_r(prop, "INDEX") == NULL);
+    assert_str_equals("0", vcardproperty_get_parameter_as_string(prop, "INDEX"));
     assert(vcardproperty_get_first_parameter(prop, VCARD_LANGUAGE_PARAMETER));
 
     vcardcomponent_normalize(card);
 
-    prop = vcardcomponent_get_first_property(card, VCARD_EMAIL_PROPERTY);
-    assert(prop);
-    assert(vcardproperty_get_parameter_as_string_r(prop, "PREF") == NULL);
-    assert(vcardproperty_get_first_parameter(prop, VCARD_TYPE_PARAMETER));
+    assert(vcardcomponent_get_first_property(card, VCARD_EMAIL_PROPERTY) == NULL);
 
     prop = vcardcomponent_get_first_property(card, VCARD_NOTE_PROPERTY);
     assert(prop);
-    assert(vcardproperty_get_parameter_as_string_r(prop, "INDEX") == NULL);
+    assert_str_equals("0", vcardproperty_get_parameter_as_string(prop, "INDEX"));
     assert(vcardproperty_get_first_parameter(prop, VCARD_LANGUAGE_PARAMETER));
 
+    prop = vcardcomponent_get_first_property(card, VCARD_TEL_PROPERTY);
+    assert(prop);
+    assert_str_equals("0", vcardproperty_get_parameter_as_string(prop, "PREF"));
+
     vcardcomponent_free(card);
+
+    /* Programmatic constructor rejects a non-digit INTEGER value. */
+    {
+        vcardparameter *param = vcardparameter_new_from_value_string(VCARD_PREF_PARAMETER, ".");
+
+        assert(param == NULL);
+        param = vcardparameter_new_from_value_string(VCARD_PREF_PARAMETER, "0");
+        assert(param);
+        assert_str_equals("PREF=0", vcardparameter_as_vcard_string(param));
+        vcardparameter_free(param);
+    }
 }
 
 int main(int argc, const char **argv)

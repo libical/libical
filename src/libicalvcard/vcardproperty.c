@@ -673,7 +673,7 @@ char *vcardproperty_get_parameter_as_string_r(vcardproperty *prop, const char *n
 
     str = vcardparameter_as_vcard_string_r(param);
 
-    /* A parameter whose value can't be represented (e.g. PREF=0) has no string form */
+    /* as_vcard_string_r() still returns NULL for some malformed parameters */
     if (str == 0) {
         return 0;
     }
@@ -1034,8 +1034,7 @@ static int param_compare(void *a, void *b)
     const char *str_a = vcardparameter_as_vcard_string((vcardparameter *)a);
     const char *str_b = vcardparameter_as_vcard_string((vcardparameter *)b);
 
-    /* A parameter whose value can't be represented (e.g. PREF=0) has no
-       string form. Sort it as an empty string rather than passing NULL to strcmp(). */
+    /* as_vcard_string() can still return NULL for a malformed parameter */
     return strcmp(str_a ? str_a : "", str_b ? str_b : "");
 }
 
