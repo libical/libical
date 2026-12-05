@@ -45,6 +45,7 @@
 #
 
 if(DEFINED STANDALONE)
+  message(STATUS "Building stand-alone vzic.")
   cmake_minimum_required(VERSION 3.20.0)
   project(vzic LANGUAGES C)
   include(FeatureSummary)
@@ -58,5 +59,4 @@ else()
   set(STANDALONE False)
 endif()
 
-message(STATUS "Building vzic stand-alone ${STANDALONE}")
 include(CMakeLists-integrated.txt)
