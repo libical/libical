@@ -19,6 +19,7 @@
 #include "vcardparser.h"
 #include "vcardcomponent.h"
 #include "vcardparameter.h"
+#include "vcardparameter_p.h"
 #include "vcardproperty.h"
 #include "vcardtextlist.h"
 #include "vcardvalue.h"
@@ -50,6 +51,7 @@ enum parse_error
     PE_NAME_INVALID,
     PE_PARAMVALUE_EOF,
     PE_PARAMVALUE_EOL,
+    PE_PARAMVALUE_INVALID,
     PE_QSTRING_EOF,
     PE_QSTRING_EOL,
     PE_QSTRING_EOV,
@@ -432,8 +434,10 @@ static int _parse_param_value(struct vcardparser_state *state)
                 vcardparameter_add_value_from_string(state->param,
                                                      buf_cstring(&state->buf));
             } else {
-                vcardparameter_set_value_from_string(state->param,
-                                                     buf_cstring(&state->buf));
+                if (!vcardparameter_set_value_from_string_ok(state->param,
+                                                             buf_cstring(&state->buf))) {
+                    return PE_PARAMVALUE_INVALID;
+                }
 
                 /* if it is a VALUE parameter, set the value kind */
                 if (vcardparameter_isa(state->param) == VCARD_VALUE_PARAMETER) {
@@ -809,7 +813,10 @@ static void _parse_prop(struct vcardparser_state *state)
     if (*state->p == ';') {
         r = _parse_prop_params(state);
         if (r) {
-            /* errors handled in _parse_prop_params() */
+            /* errors already reported in _parse_prop_params();
+               eat the rest of the line so leftover text is not parsed
+               as another property (e.g. PREF=. leaving :value). */
+            _parse_eatline(state);
             return;
         }
     }
@@ -991,6 +998,8 @@ const char *vcardparser_errstr(int err)
         return "End of data while parsing parameter value";
     case PE_PARAMVALUE_EOL:
         return "End of line while parsing parameter value";
+    case PE_PARAMVALUE_INVALID:
+        return "Invalid parameter value";
     case PE_QSTRING_EOF:
         return "End of data while parsing quoted value";
     case PE_QSTRING_EOL:

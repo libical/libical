@@ -673,6 +673,11 @@ char *vcardproperty_get_parameter_as_string_r(vcardproperty *prop, const char *n
 
     str = vcardparameter_as_vcard_string_r(param);
 
+    /* as_vcard_string_r() still returns NULL for some malformed parameters */
+    if (str == 0) {
+        return 0;
+    }
+
     t = strchr(str, '=');
 
     if (t == 0) {
@@ -1026,8 +1031,11 @@ vcardcomponent *vcardproperty_get_parent(const vcardproperty *property)
 
 static int param_compare(void *a, void *b)
 {
-    return strcmp(vcardparameter_as_vcard_string((vcardparameter *)a),
-                  vcardparameter_as_vcard_string((vcardparameter *)b));
+    const char *str_a = vcardparameter_as_vcard_string((vcardparameter *)a);
+    const char *str_b = vcardparameter_as_vcard_string((vcardparameter *)b);
+
+    /* as_vcard_string() can still return NULL for a malformed parameter */
+    return strcmp(str_a ? str_a : "", str_b ? str_b : "");
 }
 
 void vcardproperty_normalize(vcardproperty *prop)
