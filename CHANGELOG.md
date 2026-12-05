@@ -51,6 +51,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
     which expanded to the wrong dates and could not be parsed back, and a rule such as
     `MP1 1+ 2+ MO #3` kept only the last position/weekday pair (`BYDAY=2MO`).
 
+- libicalvcard:
+  - The parser rejects an INTEGER parameter whose value is 0 or a non-digit
+    (for example `PREF=0`, `INDEX=0`, or `PREF=.`) and removes that property,
+    without leaving a second empty-name parse error for the rest of the line.
+    RFC 6350 requires PREF to be an integer between 1 and 100, and RFC 6715
+    says INDEX values must be strictly positive (zero is not allowed). Those
+    are the only INTEGER vCard parameters. `vcardparameter_as_vcard_string_r()`
+    still writes `0` for a zero-valued INTEGER parameter in memory instead of
+    treating `data==0` as unset, which previously made it return NULL and
+    crashed `vcardcomponent_normalize()` and
+    `vcardproperty_get_parameter_as_string_r()`.
+
 ## [4.0.8] - 2026-11-14
 
 - Built-in timezones updated to tzdata2026f.

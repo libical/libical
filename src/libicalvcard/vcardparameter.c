@@ -244,22 +244,6 @@ char *vcardparameter_as_vcard_string_r(vcardparameter *param)
     if (param->string != 0) {
         icalmemory_append_encoded_string(&buf, &buf_ptr,
                                          &buf_size, param->string);
-    } else if (param->data != 0) {
-        char *intbuf = NULL;
-        const char *str;
-
-        if (param->value_kind == VCARD_INTEGER_VALUE) {
-#define VCARD_INTEGER_LENGTH 21
-            intbuf = icalmemory_tmp_buffer(VCARD_INTEGER_LENGTH);
-            snprintf(intbuf, VCARD_INTEGER_LENGTH - 1, "%d", param->data);
-
-            str = intbuf;
-        } else {
-            str = vcardparameter_enum_to_string(param->data);
-        }
-
-        icalmemory_append_string(&buf, &buf_ptr, &buf_size, str);
-
     } else if (param->values != 0) {
         size_t i;
         const char *sep = "";
@@ -296,10 +280,23 @@ char *vcardparameter_as_vcard_string_r(vcardparameter *param)
 
         icalmemory_append_string(&buf, &buf_ptr, &buf_size, str);
 
+    } else if (param->value_kind == VCARD_INTEGER_VALUE) {
+#define VCARD_INTEGER_LENGTH 21
+        char *str = icalmemory_tmp_buffer(VCARD_INTEGER_LENGTH);
+        snprintf(str, VCARD_INTEGER_LENGTH - 1, "%d", param->data);
+
+        icalmemory_append_string(&buf, &buf_ptr, &buf_size, str);
+        /* icalmemory_tmp_buffer() is ring-managed; do not icalmemory_free_buffer() it */
     } else {
-        icalerror_set_errno(ICAL_MALFORMEDDATA_ERROR);
-        icalmemory_free_buffer(buf);
-        return 0;
+        const char *str = vcardparameter_enum_to_string(param->data);
+
+        if (str) {
+            icalmemory_append_string(&buf, &buf_ptr, &buf_size, str);
+        } else {
+            icalerror_set_errno(ICAL_MALFORMEDDATA_ERROR);
+            icalmemory_free_buffer(buf);
+            return 0;
+        }
     }
 
     return buf;
