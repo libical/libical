@@ -242,13 +242,13 @@ CATEGORIES: work
 CATEGORIES: home
 ```
 
-Oddly, [RFC5545][] allows some multi-valued properties (like `FREEBUSY`)
-to exist as both a multi-values property and as multiple single
-value properties, while others (like `CATEGORIES`) can only exist
-as single multi-valued properties. This makes the internal representation
-for `CATEGORIES` illegal.  However when you convert a component to a
-string, the library will collect all of the `CATEGORIES` properties
-into one.
+The multi-valued properties are `CATEGORIES`, `RESOURCES`, `FREEBUSY`,
+`EXDATE` and `RDATE`. [RFC5545][] allows each of them to be written either
+as one property with a comma-separated list of values or as several
+properties with a single value each, so the internal representation is
+valid. When you convert a component to a string, the library writes one
+property per value, as in the internal representation. It does not merge
+them back into a single comma-separated property.
 
 ## 5 Using libical
 
