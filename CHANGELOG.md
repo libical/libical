@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [4.1.0] - Unreleased
 
+- libical:
+  - `icalrecur_iterator_prev()` no longer loops forever when a BYSECOND, BYMINUTE or BYHOUR
+    value never lines up with the INTERVAL (e.g. `FREQ=SECONDLY;INTERVAL=30;BYSECOND=6`);
+    the search is bounded like `icalrecur_iterator_next()`.
+
 - libical, libicalss:
   - C++ bindings now throw strings rather than int exceptions.
 
