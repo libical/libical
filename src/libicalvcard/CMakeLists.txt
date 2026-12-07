@@ -187,6 +187,7 @@ set(
   vcardenumarray.h
   vcardparameter.c
   vcardparameter.h
+  vcardparameter_p.h
   vcardparameterimpl.h
   vcardparser.c
   vcardparser.h
