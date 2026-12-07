@@ -223,13 +223,14 @@ in libical, the value of the `TRIGGER` property resolves to struct
 
 ### 4.3 Multi-Valued Properties
 
-Some properties, such as `CATEGORIES` have only one value type, but each
-`CATEGORIES` property can have multiple value instances. This also results
-in a cumbersome interface -- `CATEGORIES` accessors would have to return
-a list while all other accessors returned a single value. In libical,
-all properties have a single value, and multi-valued properties are
-broken down into multiple single valued properties during parsing.
-That is, an input line like,
+The multi-valued properties are `CATEGORIES`, `RESOURCES`, `FREEBUSY`,
+`EXDATE` and `RDATE`. [RFC5545][] allows each of them to be written either
+as one property with a comma-separated list of values or as several
+properties with a single value each. Accessors that returned a list for
+these properties would be cumbersome next to all the other accessors,
+which return a single value. So in libical all properties have a single
+value, and multi-valued properties are broken down into multiple single
+valued properties during parsing. That is, an input line like,
 
 ```ical
 CATEGORIES: work, home
@@ -242,13 +243,14 @@ CATEGORIES: work
 CATEGORIES: home
 ```
 
-Oddly, [RFC5545][] allows some multi-valued properties (like `FREEBUSY`)
-to exist as both a multi-values property and as multiple single
-value properties, while others (like `CATEGORIES`) can only exist
-as single multi-valued properties. This makes the internal representation
-for `CATEGORIES` illegal.  However when you convert a component to a
-string, the library will collect all of the `CATEGORIES` properties
-into one.
+When you convert a component to a string, the library writes one property
+per value, as in the internal representation. It does not merge them back
+into a single comma-separated property.
+
+libical has no accessor that returns all the values of a multi-valued
+property as an array. If you need one, build it yourself by iterating over
+the properties of that kind with `icalcomponent_get_first_property()` and
+`icalcomponent_get_next_property()`.
 
 ## 5 Using libical
 
