@@ -232,14 +232,14 @@ Functions</h2></td></tr>
   </dd>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>An <a class="el" href="structicalperiodtype.html">icalperiodtype</a> representing the period <em class="arg">str</em> </dd></dl>
-<dl class="section see"><dt>See also</dt><dd><a class="el" href="icaltime_8c.html#a1b66b9f52a9823b95e4cd33f9dd9b8e5">icaltime_from_string()</a>, <a class="el" href="icalduration_8c.html#ac5970c14884b3da8052288265b52c6ee" title="Creates a new icaldurationtype from a duration given as a string.">icaldurationtype_from_string()</a></dd></dl>
+<dl class="section see"><dt>See also</dt><dd><a class="el" href="icaltime_8c.html#a1b66b9f52a9823b95e4cd33f9dd9b8e5">icaltime_from_string()</a>, <a class="el" href="icalduration_8c.html#ac5970c14884b3da8052288265b52c6ee">icaldurationtype_from_string()</a></dd></dl>
 <dl class="section user"><dt>Error handling</dt><dd>If <em class="arg">str</em> is not properly formatted, it sets <a class="el" href="icalerror_8h.html#ad2562706150f5c5a4d9b0ca149d78e37" title="Access the current icalerrno value.">icalerrno</a> to <a class="el" href="icalerror_8h.html#a601c122fcea522513b1b7732fa23e833a6ba07679ac440358c3090a351d27f0d8">ICAL_MALFORMEDDATA_ERROR</a> and returns <a class="el" href="icalperiod_8h.html#a60e59a9f46a1efa9885829a4d23eddfa">icalperiodtype_null_period()</a>.</dd></dl>
 <dl class="section user"><dt>Data format</dt><dd>There are two ways to specify a duration; either a start time and an end time can be specified, or a start time and a duration. The format for there is as such:<ul>
 <li><span class="tt">&lt;STARTTIME&gt;/&lt;ENDTIME&gt;</span></li>
 <li><span class="tt">&lt;STARTTIME&gt;/&lt;DURATION&gt;</span></li>
 </ul>
 </dd></dl>
-<p>The format for the times is the same as those used by <a class="el" href="icaltime_8c.html#a1b66b9f52a9823b95e4cd33f9dd9b8e5">icaltime_from_string()</a>, and the format for the duration is the same as that used by <a class="el" href="icalduration_8c.html#ac5970c14884b3da8052288265b52c6ee" title="Creates a new icaldurationtype from a duration given as a string.">icaldurationtype_from_string()</a>.</p>
+<p>The format for the times is the same as those used by <a class="el" href="icaltime_8c.html#a1b66b9f52a9823b95e4cd33f9dd9b8e5">icaltime_from_string()</a>, and the format for the duration is the same as that used by <a class="el" href="icalduration_8c.html#ac5970c14884b3da8052288265b52c6ee">icaldurationtype_from_string()</a>.</p>
 <dl class="section user"><dt>Usage</dt><dd><div class="fragment"><div class="line"><span class="comment">// create icalperiodtype</span></div>
 <div class="line"><span class="keyword">const</span> <span class="keywordtype">char</span> *period_string = <span class="stringliteral">&quot;20170606T090000/20170607T090000&quot;</span>;</div>
 <div class="line"><span class="keyword">struct </span><a class="code hl_struct" href="structicalperiodtype.html">icalperiodtype</a> period = <a class="code hl_function" href="#a827e35abf4d6349e15aeaa9a483064fd">icalperiodtype_from_string</a>(period_string);</div>

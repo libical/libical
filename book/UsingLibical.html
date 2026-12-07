@@ -35,7 +35,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-0f33c972.js";
+            window.path_to_searchindex_js = "searchindex-b3f3396d.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-d19dfbfe.js"></script>
@@ -334,26 +334,27 @@ a single type that is the union of their RFC5545 types. For instance,
 in libical, the value of the <code>TRIGGER</code> property resolves to struct
 <code>icaltriggertype</code>. This type is a union of a <code>DURATION</code> and a <code>DATE-TIME</code>.</p>
 <h3 id="43-multi-valued-properties"><a class="header" href="#43-multi-valued-properties">4.3 Multi-Valued Properties</a></h3>
-<p>Some properties, such as <code>CATEGORIES</code> have only one value type, but each
-<code>CATEGORIES</code> property can have multiple value instances. This also results
-in a cumbersome interface – <code>CATEGORIES</code> accessors would have to return
-a list while all other accessors returned a single value. In libical,
-all properties have a single value, and multi-valued properties are
-broken down into multiple single valued properties during parsing.
-That is, an input line like,</p>
+<p>The multi-valued properties are <code>CATEGORIES</code>, <code>RESOURCES</code>, <code>FREEBUSY</code>,
+<code>EXDATE</code> and <code>RDATE</code>. <a href="https://tools.ietf.org/html/rfc5545">RFC5545</a> allows each of them to be written either
+as one property with a comma-separated list of values or as several
+properties with a single value each. Accessors that returned a list for
+these properties would be cumbersome next to all the other accessors,
+which return a single value. So in libical all properties have a single
+value, and multi-valued properties are broken down into multiple single
+valued properties during parsing. That is, an input line like,</p>
 <pre><code class="language-ical">CATEGORIES: work, home
 </code></pre>
 <p>becomes in libical’s internal representation</p>
 <pre><code class="language-ical">CATEGORIES: work
 CATEGORIES: home
 </code></pre>
-<p>Oddly, <a href="https://tools.ietf.org/html/rfc5545">RFC5545</a> allows some multi-valued properties (like <code>FREEBUSY</code>)
-to exist as both a multi-values property and as multiple single
-value properties, while others (like <code>CATEGORIES</code>) can only exist
-as single multi-valued properties. This makes the internal representation
-for <code>CATEGORIES</code> illegal.  However when you convert a component to a
-string, the library will collect all of the <code>CATEGORIES</code> properties
-into one.</p>
+<p>When you convert a component to a string, the library writes one property
+per value, as in the internal representation. It does not merge them back
+into a single comma-separated property.</p>
+<p>libical has no accessor that returns all the values of a multi-valued
+property as an array. If you need one, build it yourself by iterating over
+the properties of that kind with <code>icalcomponent_get_first_property()</code> and
+<code>icalcomponent_get_next_property()</code>.</p>
 <h2 id="5-using-libical"><a class="header" href="#5-using-libical">5 Using libical</a></h2>
 <h3 id="51-creating-components"><a class="header" href="#51-creating-components">5.1 Creating Components</a></h3>
 <p>There are three ways to create components in Libical:</p>

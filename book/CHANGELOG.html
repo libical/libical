@@ -35,7 +35,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-0f33c972.js";
+            window.path_to_searchindex_js = "searchindex-b3f3396d.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-d19dfbfe.js"></script>
@@ -178,6 +178,93 @@
 <p>All notable changes to this project will be documented in this file.</p>
 <p>The format is based on <a href="https://keepachangelog.com/en/1.1.0/">Keep a Changelog</a>,
 and this project adheres to <a href="https://semver.org/spec/v2.0.0.html">Semantic Versioning</a>.</p>
+<h2 id="409---2026-12-07"><a class="header" href="#409---2026-12-07">[4.0.9] - 2026-12-07</a></h2>
+<ul>
+<li>
+<p>libical:</p>
+<ul>
+<li>[REVERT from v4.0.8] A UID can no longer contain non-printable characters.
+Reason: PerRFC 5545. UIDs are TEXT, which can contain both whitespace and UTF8 chars,
+both of which are outside of <code>isgraph()</code>.</li>
+<li>Overflow durations (the number of seconds in the duration is larger than the maximum signed
+integer, i.e. INT_MAX) are considered errors.</li>
+<li>Preserve leading and trailing whitespace in iCalendar TEXT property values, including
+whitespace at folded-line boundaries.</li>
+<li>Fix <code>icalrecur_iterator_set_start()</code> and <code>icalrecur_iterator_set_range()</code> start every BY*
+rule over at its first value. Moving an iterator that already returned occurrences skipped
+occurrences in the first period after the new start, and with BYSETPOS returned days at the
+wrong position.</li>
+<li>Fix <code>icalrecur_iterator_set_start()</code> and <code>icalrecur_iterator_set_range()</code> count the INTERVAL
+of an HOURLY, MINUTELY or SECONDLY rule from DTSTART. Moving to another day returned times that
+are not occurrences when the INTERVAL does not divide a day (e.g. <code>FREQ=HOURLY;INTERVAL=5</code>).</li>
+<li>Fix <code>icalrecur_iterator_next()</code> no longer returns the first occurrence after creating or
+moving the iterator when it is at or after the end set by <code>icalrecur_iterator_set_end()</code> or
+by a forward range of <code>icalrecur_iterator_set_range()</code>.</li>
+<li>Fix a forward range set by <code>icalrecur_iterator_set_range()</code> now includes ‘to’, as documented.
+An occurrence at ‘to’ was not returned.</li>
+<li>Fix a reverse range set by <code>icalrecur_iterator_set_range()</code> no longer depends on an end left
+by an earlier range or <code>icalrecur_iterator_set_end()</code> on the same iterator. Before 4.0.7 such
+a reverse range never returned; since then it skipped the last occurrence before ‘from’.</li>
+</ul>
+</li>
+<li>
+<p>libical, libvcal, libicalvcard:</p>
+<ul>
+<li>Fix Bytes &gt;= 0x80 in iCalendar, vCalendar and vCard data were passed to the <code>&lt;ctype.h&gt;</code>
+functions as negative values, which is undefined behavior and fails a CRT assertion in
+MSVC debug builds. They are now converted to <code>unsigned char</code> first.</li>
+</ul>
+</li>
+<li>
+<p>libical, libicalvcard:</p>
+<ul>
+<li>Fix FLOAT values are parsed and written with a <code>.</code> decimal point separator whatever the
+current locale. Parsing used <code>strtof()</code>, so <code>1.5</code> became 1.0 under e.g. a German locale,
+and writing a FLOAT switched the whole process to the C locale with <code>setlocale()</code>, which
+is not thread safe and could leave other threads (or the process) formatting numbers in
+the wrong locale.</li>
+</ul>
+</li>
+<li>
+<p>libicalss:</p>
+<ul>
+<li>Fix <code>icalfileset_commit()</code> with <code>safe_saves</code> wrote the <code>.bak</code> backup with <code>fopen()</code>,
+so a calendar opened with mode 0600 got a backup readable by other users, and a symlink already
+at the backup path was followed and its target overwritten with the calendar data. The backup now
+gets no more permissions than the calendar file and replaces whatever was at that path.</li>
+</ul>
+</li>
+<li>
+<p>libicalvcal:</p>
+<ul>
+<li>Fix the BYDAY list when converting a vCalendar weekly or monthly-by-position RRULE/EXRULE.
+A weekly rule such as <code>W1 MO TU #3</code> became <code>BYDAY=MO,TU,,,,...</code> with 362 empty entries, which
+expanded to the wrong dates and could not be parsed back, and a rule such as <code>MP1 1+ 2+ MO #3</code>
+kept only the last position/weekday pair (<code>BYDAY=2MO</code>).</li>
+</ul>
+</li>
+<li>
+<p>libicalvcard:</p>
+<ul>
+<li>Fix the parser rejects an INTEGER parameter whose value is 0 or a non-digit (for example <code>PREF=0</code>,
+<code>INDEX=0</code>, or <code>PREF=.</code>) and removes that property without leaving a second empty-name parse
+error for the rest of the line. RFC 6350 requires PREF to be an integer between 1 and 100, and
+RFC 6715 says INDEX values must be strictly positive (zero is not allowed).
+<code>vcardparameter_as_vcard_string_r()</code> still writes <code>0</code> for a zero-valued INTEGER parameter in
+memory instead of treating <code>data==0</code> as unset, which previously made it return NULL and crashed
+<code>vcardcomponent_normalize()</code> and <code>vcardproperty_get_parameter_as_string_r()</code>.</li>
+</ul>
+</li>
+<li>
+<p>Buildsystem changes:</p>
+<ul>
+<li>CMakeList.txt files were modified to fix all <code>-Wauthor</code> and <code>-Wnon-target-directive</code> warnings
+using CMake version 4.5.0.</li>
+<li>Windows - Building vzic using the CMake option <code>-DLIBICAL_BUILD_VZIC=ON</code> is explicitly disabled
+as the <code>vzic</code> program does not currently build on Windows.</li>
+</ul>
+</li>
+</ul>
 <h2 id="408---2026-11-14"><a class="header" href="#408---2026-11-14">[4.0.8] - 2026-11-14</a></h2>
 <ul>
 <li>
@@ -243,6 +330,15 @@ the default Monday) now count weeks from the week that contains DTSTART when DTS
 first BYDAY day of its week. For example, <code>FREQ=WEEKLY;INTERVAL=2;BYDAY=SU</code> with a Tuesday DTSTART
 used to skip the first Sunday and put every occurrence in the other weeks.</li>
 <li>Various fixes for fuzzer issues (OOM and cputime).</li>
+</ul>
+</li>
+<li>
+<p>libicalss:</p>
+<ul>
+<li><code>icaldirset_fetch()</code> and <code>icaldirset_has_uid()</code> no longer match an unrelated component. The UID
+was put in a double-quoted icalgauge query that never parsed, so the lookup ran without a filter
+and returned the first stored component for any UID (and a crafted UID could change the query).
+The UID is now compared directly.</li>
 </ul>
 </li>
 <li>
@@ -393,10 +489,10 @@ RFC 5545 Sections 3.8.2.2 - 3.8.2.5.</li>
 </ul>
 <h2 id="400---2026-04-30"><a class="header" href="#400---2026-04-30">[4.0.0] - 2026-04-30</a></h2>
 <p>This is a major release and is <strong>not</strong> source or binary compatible with version 3.x.</p>
-<p>Please see <a href="MigrationGuide_to_4.html">Version 4 Migration Guide</a>
+<p>Please see <a href="https://github.com/libical/libical/blob/4.0/docs/MigrationGuide_to_4.md">Version 4 Migration Guide</a>
 for details about API changes since libical 3.x.</p>
 <p>Included in this release is a <strong>Technical Preview (TP)</strong> of our new library libicalvcard
-for handling VCARD formatted data.  We encourage users to try-out this new library
+for handling VCARD formatted data. We encourage users to try-out this new library
 and provide feedback to our issue tracker at <a href="https://github.com/libical/libical/issues">https://github.com/libical/libical/issues</a>.
 Note that the libicalvcard API is not finalized and no source or binary compatibility
 is guaranteed until sometime later in 4.x release cycle. Additionally, there are currently
@@ -413,7 +509,7 @@ until the Technical Preview phase is completed.</p>
 <li>draft-ietf-calext-valarm-extensions-07 (RFC 9074) support added</li>
 <li>Added support for Event Publishing (RFC 9073) and VALARM (RFC 9074) Extensions</li>
 <li>New CMake option “LIBICAL_ENABLE_64BIT_ICALTIME_T” to use 64-bit time_t implementations
-on 32-bit systems (where available and supported.  Windows-only so far)</li>
+on 32-bit systems (where available and supported. Windows-only so far)</li>
 <li>GEO property has arbitrary precision (values are internally stored as strings, not doubles)</li>
 <li>Allow previous recurrence iteration</li>
 <li>icalparser_ctrl setting defines how to handle invalid CONTROL characters during parsing</li>
@@ -453,7 +549,7 @@ E.g. it now rejects RRULE parts like <code>BYDAY=255SU</code> (which used to be 
 <li>Several CMake options are renamed in favor of a “namespaced” equivalent.
 Please port your buildscripts to the new CMake option names.
 A complete list is provided in this “CMake options” section of the
-<a href="MigrationGuide_to_4.html">Version 4 Migration Guide</a></li>
+<a href="https://github.com/libical/libical/blob/4.0/docs/MigrationGuide_to_4.md">Version 4 Migration Guide</a>.</li>
 </ul>
 <h3 id="removed"><a class="header" href="#removed">Removed</a></h3>
 <ul>
@@ -558,7 +654,7 @@ or VFREEBUSY</li>
 <li>Fix a libicalval crash in cleanVObject</li>
 <li>METHOD:DECLINECOUNTER must have DTEND or DURATION</li>
 <li>Handle if DTEND and DURATION are both missing</li>
-<li>Improved FindICU (copied from official CMake.  see files in cmake/Kitware)</li>
+<li>Improved FindICU (copied from official CMake. see files in cmake/Kitware)</li>
 <li>Buildsystem fixes (especially for the Ninja generator)</li>
 <li>Built-in timezones updated to tzdata2021e</li>
 </ul>

@@ -412,7 +412,7 @@ Functions</h2></td></tr>
 <p>Frees the zonefile directory.</p>
 <p>Frees the memory allocated by the <a class="el" href="#a9e9a5efa6e89e1c9cce0919abe50ddef">icaltimezone_set_zone_directory()</a> </p>
 
-<p class="definition">Definition at line <a class="el" href="icaltimezone_8c_source.html#l02400">2400</a> of file <a class="el" href="icaltimezone_8c_source.html">icaltimezone.c</a>.</p>
+<p class="definition">Definition at line <a class="el" href="icaltimezone_8c_source.html#l02412">2412</a> of file <a class="el" href="icaltimezone_8c_source.html">icaltimezone.c</a>.</p>
 
 </div>
 </div>
@@ -541,7 +541,7 @@ Functions</h2></td></tr>
 <p>Get if the library is using builtin timezone data.</p>
 <dl class="section return"><dt>Returns</dt><dd>true if the builtin timezone data is being used; false otherwise. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="icaltimezone_8c_source.html#l02420">2420</a> of file <a class="el" href="icaltimezone_8c_source.html">icaltimezone.c</a>.</p>
+<p class="definition">Definition at line <a class="el" href="icaltimezone_8c_source.html#l02432">2432</a> of file <a class="el" href="icaltimezone_8c_source.html">icaltimezone.c</a>.</p>
 
 </div>
 </div>
@@ -725,9 +725,9 @@ Functions</h2></td></tr>
 <p>Gets the fullpath to the system zoneinfo directory (where zone.tab lives). The returned value points to static memory inside the library and should not try to be freed.</p>
 <p>If the TZDIR variable appears in the environment, it will be searched first for zone.tab. If zone.tab is not located in TZDIR (or if TZDIR is not in the environment), then a list of well-known paths where the system zone.tab typically is installed is searched.</p>
 <dl class="section return"><dt>Returns</dt><dd>a pointer to a char string containing the system zoneinfo directory name.</dd></dl>
-<dl class="section since"><dt>Since</dt><dd>4.0 previously known as icaltzutil_get_zone_directory </dd></dl>
+<dl class="section since"><dt>Since</dt><dd>4.0 (previously known as icaltzutil_get_zone_directory) </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="icaltimezone_8c_source.html#l02367">2367</a> of file <a class="el" href="icaltimezone_8c_source.html">icaltimezone.c</a>.</p>
+<p class="definition">Definition at line <a class="el" href="icaltimezone_8c_source.html#l02379">2379</a> of file <a class="el" href="icaltimezone_8c_source.html">icaltimezone.c</a>.</p>
 
 </div>
 </div>
@@ -930,7 +930,7 @@ Functions</h2></td></tr>
 <p>Gets the directory to look for the zonefiles, either system or builtin.</p>
 <dl class="section return"><dt>Returns</dt><dd>a pointer to a char string containing the zonefile directory name. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="icaltimezone_8c_source.html#l02376">2376</a> of file <a class="el" href="icaltimezone_8c_source.html">icaltimezone.c</a>.</p>
+<p class="definition">Definition at line <a class="el" href="icaltimezone_8c_source.html#l02388">2388</a> of file <a class="el" href="icaltimezone_8c_source.html">icaltimezone.c</a>.</p>
 
 </div>
 </div>
@@ -977,7 +977,7 @@ Functions</h2></td></tr>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="icaltimezone_8c_source.html#l02415">2415</a> of file <a class="el" href="icaltimezone_8c_source.html">icaltimezone.c</a>.</p>
+<p class="definition">Definition at line <a class="el" href="icaltimezone_8c_source.html#l02427">2427</a> of file <a class="el" href="icaltimezone_8c_source.html">icaltimezone.c</a>.</p>
 
 </div>
 </div>
@@ -1033,9 +1033,10 @@ Functions</h2></td></tr>
   </table>
   </dd>
 </dl>
-<p>The internal zoneinfo path can be cleared if <code class="param">zonepath</code> is empty or NULL. </p><dl class="section since"><dt>Since</dt><dd>4.0 previously known as icaltzutil_set_zone_directory </dd></dl>
+<p>The internal zoneinfo path can be cleared if <code class="param">zonepath</code> is empty or NULL.</p>
+<dl class="section since"><dt>Since</dt><dd>4.0 (previously known as icaltzutil_set_zone_directory) </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="icaltimezone_8c_source.html#l02332">2332</a> of file <a class="el" href="icaltimezone_8c_source.html">icaltimezone.c</a>.</p>
+<p class="definition">Definition at line <a class="el" href="icaltimezone_8c_source.html#l02344">2344</a> of file <a class="el" href="icaltimezone_8c_source.html">icaltimezone.c</a>.</p>
 
 </div>
 </div>
@@ -1063,7 +1064,7 @@ Functions</h2></td></tr>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="icaltimezone_8c_source.html#l02408">2408</a> of file <a class="el" href="icaltimezone_8c_source.html">icaltimezone.c</a>.</p>
+<p class="definition">Definition at line <a class="el" href="icaltimezone_8c_source.html#l02420">2420</a> of file <a class="el" href="icaltimezone_8c_source.html">icaltimezone.c</a>.</p>
 
 </div>
 </div>
@@ -1090,7 +1091,7 @@ Functions</h2></td></tr>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="icaltimezone_8c_source.html#l02385">2385</a> of file <a class="el" href="icaltimezone_8c_source.html">icaltimezone.c</a>.</p>
+<p class="definition">Definition at line <a class="el" href="icaltimezone_8c_source.html#l02397">2397</a> of file <a class="el" href="icaltimezone_8c_source.html">icaltimezone.c</a>.</p>
 
 </div>
 </div>
@@ -1135,7 +1136,7 @@ Functions</h2></td></tr>
 </dl>
 <dl class="section since"><dt>Since</dt><dd>3.0.6 </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="icaltimezone_8c_source.html#l02454">2454</a> of file <a class="el" href="icaltimezone_8c_source.html">icaltimezone.c</a>.</p>
+<p class="definition">Definition at line <a class="el" href="icaltimezone_8c_source.html#l02466">2466</a> of file <a class="el" href="icaltimezone_8c_source.html">icaltimezone.c</a>.</p>
 
 </div>
 </div>

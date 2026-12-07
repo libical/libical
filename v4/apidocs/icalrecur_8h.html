@@ -239,7 +239,7 @@ Functions</h2></td></tr>
 <div class="line">rrule = <a class="code hl_function" href="icalcomponent_8c.html#a2537651ca1a768a86b6a7ad90964320c">icalcomponent_get_first_property</a>(comp,<a class="code hl_enumvalue" href="icalderivedproperty_8h.html#adfa3aabe37bc0248a7073b404506bb7ca29da1cbb42022c95d17d3cf0ba6e2a82">ICAL_RRULE_PROPERTY</a>);</div>
 <div class="line">recur = <a class="code hl_function" href="icalderivedproperty_8h.html#a815f7a5fce27bbcf028128d0d719927e">icalproperty_get_rrule</a>(rrule);</div>
 <div class="line">start = <a class="code hl_function" href="icalderivedproperty_8h.html#a9e819d1785ac6e45fff49e8b71385c12">icalproperty_get_dtstart</a>(dtstart);</div>
-<div class="ttc" id="aicalcomponent_8c_html_a2537651ca1a768a86b6a7ad90964320c"><div class="ttname"><a href="icalcomponent_8c.html#a2537651ca1a768a86b6a7ad90964320c">icalcomponent_get_first_property</a></div><div class="ttdeci">icalproperty * icalcomponent_get_first_property(icalcomponent *c, icalproperty_kind kind)</div><div class="ttdef"><b>Definition</b> <a href="icalcomponent_8c_source.html#l00514">icalcomponent.c:514</a></div></div>
+<div class="ttc" id="aicalcomponent_8c_html_a2537651ca1a768a86b6a7ad90964320c"><div class="ttname"><a href="icalcomponent_8c.html#a2537651ca1a768a86b6a7ad90964320c">icalcomponent_get_first_property</a></div><div class="ttdeci">icalproperty * icalcomponent_get_first_property(icalcomponent *c, icalproperty_kind kind)</div><div class="ttdef"><b>Definition</b> <a href="icalcomponent_8c_source.html#l00513">icalcomponent.c:513</a></div></div>
 <div class="ttc" id="aicalderivedproperty_8h_html_a815f7a5fce27bbcf028128d0d719927e"><div class="ttname"><a href="icalderivedproperty_8h.html#a815f7a5fce27bbcf028128d0d719927e">icalproperty_get_rrule</a></div><div class="ttdeci">struct icalrecurrencetype * icalproperty_get_rrule(const icalproperty *prop)</div></div>
 <div class="ttc" id="aicalderivedproperty_8h_html_a9e819d1785ac6e45fff49e8b71385c12"><div class="ttname"><a href="icalderivedproperty_8h.html#a9e819d1785ac6e45fff49e8b71385c12">icalproperty_get_dtstart</a></div><div class="ttdeci">struct icaltimetype icalproperty_get_dtstart(const icalproperty *prop)</div></div>
 <div class="ttc" id="aicalderivedproperty_8h_html_adfa3aabe37bc0248a7073b404506bb7ca29da1cbb42022c95d17d3cf0ba6e2a82"><div class="ttname"><a href="icalderivedproperty_8h.html#adfa3aabe37bc0248a7073b404506bb7ca29da1cbb42022c95d17d3cf0ba6e2a82">ICAL_RRULE_PROPERTY</a></div><div class="ttdeci">@ ICAL_RRULE_PROPERTY</div><div class="ttdef"><b>Definition</b> <a href="icalderivedproperty_8h_source.html#l00128">icalderivedproperty.h:128</a></div></div>
@@ -453,7 +453,7 @@ Functions</h2></td></tr>
 <dl class="section return"><dt>Returns</dt><dd>the library's current cal_invalid_rrule_handling setting. </dd></dl>
 <dl class="section see"><dt>See also</dt><dd><a class="el" href="#a3cc3b729a411ed8f1e046f1bbf84bf65">ical_set_invalid_rrule_handling_setting</a> </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="icalrecur_8c_source.html#l04456">4456</a> of file <a class="el" href="icalrecur_8c_source.html">icalrecur.c</a>.</p>
+<p class="definition">Definition at line <a class="el" href="icalrecur_8c_source.html#l04491">4491</a> of file <a class="el" href="icalrecur_8c_source.html">icalrecur.c</a>.</p>
 
 </div>
 </div>
@@ -480,7 +480,7 @@ Functions</h2></td></tr>
 </dl>
 <dl class="section see"><dt>See also</dt><dd><a class="el" href="#a9eb6bec2840d2b84efb14d50731b6aaa">ical_get_invalid_rrule_handling_setting</a> </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="icalrecur_8c_source.html#l04477">4477</a> of file <a class="el" href="icalrecur_8c_source.html">icalrecur.c</a>.</p>
+<p class="definition">Definition at line <a class="el" href="icalrecur_8c_source.html#l04512">4512</a> of file <a class="el" href="icalrecur_8c_source.html">icalrecur.c</a>.</p>
 
 </div>
 </div>
@@ -526,7 +526,7 @@ Functions</h2></td></tr>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>true if the <code class="param">rule</code> could be converted to a string; false otherwise. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="icalrecur_8c_source.html#l04420">4420</a> of file <a class="el" href="icalrecur_8c_source.html">icalrecur.c</a>.</p>
+<p class="definition">Definition at line <a class="el" href="icalrecur_8c_source.html#l04455">4455</a> of file <a class="el" href="icalrecur_8c_source.html">icalrecur.c</a>.</p>
 
 </div>
 </div>
@@ -668,7 +668,7 @@ Functions</h2></td></tr>
 <dl class="section return"><dt>Returns</dt><dd>an icaltimetype for the previous occurrence.</dd></dl>
 <dl class="section since"><dt>Since</dt><dd>4.0 </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="icalrecur_8c_source.html#l03962">3962</a> of file <a class="el" href="icalrecur_8c_source.html">icalrecur.c</a>.</p>
+<p class="definition">Definition at line <a class="el" href="icalrecur_8c_source.html#l03963">3963</a> of file <a class="el" href="icalrecur_8c_source.html">icalrecur.c</a>.</p>
 
 </div>
 </div>
@@ -701,7 +701,7 @@ Functions</h2></td></tr>
 <p>Values equal to or greater than end will not be returned by the iterator.</p>
 <dl class="section return"><dt>Returns</dt><dd>if the end was successfully set; false otherwise. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="icalrecur_8c_source.html#l04287">4287</a> of file <a class="el" href="icalrecur_8c_source.html">icalrecur.c</a>.</p>
+<p class="definition">Definition at line <a class="el" href="icalrecur_8c_source.html#l04314">4314</a> of file <a class="el" href="icalrecur_8c_source.html">icalrecur.c</a>.</p>
 
 </div>
 </div>
@@ -744,7 +744,7 @@ Functions</h2></td></tr>
 <dl class="section return"><dt>Returns</dt><dd>true if the range was successfully set; false otherwise.</dd></dl>
 <dl class="section since"><dt>Since</dt><dd>4.0 </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="icalrecur_8c_source.html#l04298">4298</a> of file <a class="el" href="icalrecur_8c_source.html">icalrecur.c</a>.</p>
+<p class="definition">Definition at line <a class="el" href="icalrecur_8c_source.html#l04325">4325</a> of file <a class="el" href="icalrecur_8c_source.html">icalrecur.c</a>.</p>
 
 </div>
 </div>
@@ -778,7 +778,7 @@ Functions</h2></td></tr>
 <dl class="section return"><dt>Returns</dt><dd>if the start was successfully set; false otherwise.</dd></dl>
 <dl class="section since"><dt>Since</dt><dd>3.0 </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="icalrecur_8c_source.html#l04262">4262</a> of file <a class="el" href="icalrecur_8c_source.html">icalrecur.c</a>.</p>
+<p class="definition">Definition at line <a class="el" href="icalrecur_8c_source.html#l04289">4289</a> of file <a class="el" href="icalrecur_8c_source.html">icalrecur.c</a>.</p>
 
 </div>
 </div>
@@ -1063,7 +1063,7 @@ Functions</h2></td></tr>
 <dl class="section return"><dt>Returns</dt><dd>The decoded day of the week from the "weekday:pos". 1 is Monday, 2 is Tuesday, etc.</dd></dl>
 <dl class="section see"><dt>See also</dt><dd><a class="el" href="#a1de1894ce541ebf3d5a3cbaf6c5978e1">icalrecurrencetype_encode_day</a> and <a class="el" href="#aa730e9ac327064456902076b718400f4">icalrecurrencetype_day_position()</a>. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="icalrecur_8c_source.html#l04382">4382</a> of file <a class="el" href="icalrecur_8c_source.html">icalrecur.c</a>.</p>
+<p class="definition">Definition at line <a class="el" href="icalrecur_8c_source.html#l04417">4417</a> of file <a class="el" href="icalrecur_8c_source.html">icalrecur.c</a>.</p>
 
 </div>
 </div>
@@ -1090,7 +1090,7 @@ Functions</h2></td></tr>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The position of the day in the week, where: 0 == any of day of week. 1 == first, 2 = second, -2 == second to last, etc. 0 means 'any' or 'every'. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="icalrecur_8c_source.html#l04387">4387</a> of file <a class="el" href="icalrecur_8c_source.html">icalrecur.c</a>.</p>
+<p class="definition">Definition at line <a class="el" href="icalrecur_8c_source.html#l04422">4422</a> of file <a class="el" href="icalrecur_8c_source.html">icalrecur.c</a>.</p>
 
 </div>
 </div>
@@ -1127,7 +1127,7 @@ Functions</h2></td></tr>
 <dl class="section return"><dt>Returns</dt><dd>the encoded "weekday:pos", which can later be decoded back using <a class="el" href="#a96c160e7e6b16e0e369c540f2ee164c7">icalrecurrencetype_day_day_of_week()</a> and <a class="el" href="#aa730e9ac327064456902076b718400f4">icalrecurrencetype_day_position()</a>.</dd></dl>
 <dl class="section since"><dt>Since</dt><dd>4.0 </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="icalrecur_8c_source.html#l04398">4398</a> of file <a class="el" href="icalrecur_8c_source.html">icalrecur.c</a>.</p>
+<p class="definition">Definition at line <a class="el" href="icalrecur_8c_source.html#l04433">4433</a> of file <a class="el" href="icalrecur_8c_source.html">icalrecur.c</a>.</p>
 
 </div>
 </div>
@@ -1162,7 +1162,7 @@ Functions</h2></td></tr>
 <dl class="section return"><dt>Returns</dt><dd>the encoded "month:leap_year", which can later be decoded back using <a class="el" href="#a1e8f5a4043dc80c339737e9095257779">icalrecurrencetype_month_is_leap()</a> and <a class="el" href="#adcf246d5de93b17c7c72444163671297">icalrecurrencetype_month_month()</a>.</dd></dl>
 <dl class="section since"><dt>Since</dt><dd>4.0 </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="icalrecur_8c_source.html#l04415">4415</a> of file <a class="el" href="icalrecur_8c_source.html">icalrecur.c</a>.</p>
+<p class="definition">Definition at line <a class="el" href="icalrecur_8c_source.html#l04450">4450</a> of file <a class="el" href="icalrecur_8c_source.html">icalrecur.c</a>.</p>
 
 </div>
 </div>
@@ -1190,7 +1190,7 @@ Functions</h2></td></tr>
 <dl class="section return"><dt>Returns</dt><dd>the is_leap portion of the month:leap_year</dd></dl>
 <dl class="section see"><dt>See also</dt><dd><a class="el" href="#a19eea3c8b66206f6b0d2f31e6e112d1a">icalrecurrencetype_encode_month</a>, <a class="el" href="#adcf246d5de93b17c7c72444163671297">icalrecurrencetype_month_month</a> </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="icalrecur_8c_source.html#l04405">4405</a> of file <a class="el" href="icalrecur_8c_source.html">icalrecur.c</a>.</p>
+<p class="definition">Definition at line <a class="el" href="icalrecur_8c_source.html#l04440">4440</a> of file <a class="el" href="icalrecur_8c_source.html">icalrecur.c</a>.</p>
 
 </div>
 </div>
@@ -1218,7 +1218,7 @@ Functions</h2></td></tr>
 <dl class="section return"><dt>Returns</dt><dd>the month portion of the month:leap_year</dd></dl>
 <dl class="section see"><dt>See also</dt><dd><a class="el" href="#a19eea3c8b66206f6b0d2f31e6e112d1a">icalrecurrencetype_encode_month</a>, <a class="el" href="#a1e8f5a4043dc80c339737e9095257779">icalrecurrencetype_month_is_leap</a> </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="icalrecur_8c_source.html#l04410">4410</a> of file <a class="el" href="icalrecur_8c_source.html">icalrecur.c</a>.</p>
+<p class="definition">Definition at line <a class="el" href="icalrecur_8c_source.html#l04445">4445</a> of file <a class="el" href="icalrecur_8c_source.html">icalrecur.c</a>.</p>
 
 </div>
 </div>

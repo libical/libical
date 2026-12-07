@@ -152,6 +152,8 @@ Enumerations</h2></td></tr>
 , <br />
 &#160;&#160;<a class="el" href="#ab422b310a9b5be11ddd3217bbf1392cdad9937c23a02964c484db3ee923c8b174">PE_PARAMVALUE_EOL</a>
 , <br />
+&#160;&#160;<a class="el" href="#ab422b310a9b5be11ddd3217bbf1392cda09708839bcdf37acef61819d2be5d3bd">PE_PARAMVALUE_INVALID</a>
+, <br />
 &#160;&#160;<a class="el" href="#ab422b310a9b5be11ddd3217bbf1392cdadf0e22144600138a172423269036011b">PE_QSTRING_EOF</a>
 , <br />
 &#160;&#160;<a class="el" href="#ab422b310a9b5be11ddd3217bbf1392cdaffee69308cae4fbdf7598df3d3f2030d">PE_QSTRING_EOL</a>
@@ -191,7 +193,7 @@ Functions</h2></td></tr>
       </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="vcardparser_8c_source.html#l00095">95</a> of file <a class="el" href="vcardparser_8c_source.html">vcardparser.c</a>.</p>
+<p class="definition">Definition at line <a class="el" href="vcardparser_8c_source.html#l00097">97</a> of file <a class="el" href="vcardparser_8c_source.html">vcardparser.c</a>.</p>
 
 </div>
 </div>
@@ -209,7 +211,7 @@ Functions</h2></td></tr>
 <b>Value:</b><div class="fragment"><div class="line">{                   \</div>
 <div class="line">    NULL, 0, 0}</div>
 </div><!-- fragment -->
-<p class="definition">Definition at line <a class="el" href="vcardparser_8c_source.html#l00066">66</a> of file <a class="el" href="vcardparser_8c_source.html">vcardparser.c</a>.</p>
+<p class="definition">Definition at line <a class="el" href="vcardparser_8c_source.html#l00068">68</a> of file <a class="el" href="vcardparser_8c_source.html">vcardparser.c</a>.</p>
 
 </div>
 </div>
@@ -225,7 +227,7 @@ Functions</h2></td></tr>
       </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="vcardparser_8c_source.html#l00033">33</a> of file <a class="el" href="vcardparser_8c_source.html">vcardparser.c</a>.</p>
+<p class="definition">Definition at line <a class="el" href="vcardparser_8c_source.html#l00034">34</a> of file <a class="el" href="vcardparser_8c_source.html">vcardparser.c</a>.</p>
 
 </div>
 </div>
@@ -251,9 +253,9 @@ Functions</h2></td></tr>
 <div class="line">    if ((*(state)-&gt;p) == 0)          \</div>
 <div class="line">        <span class="keywordflow">break</span>;                       \</div>
 <div class="line">}</div>
-<div class="ttc" id="avcardparser_8c_html_a637b3043ec5726a07fb325ef9e7e7ee8"><div class="ttname"><a href="#a637b3043ec5726a07fb325ef9e7e7ee8">IS_CTRL</a></div><div class="ttdeci">#define IS_CTRL(ch)</div><div class="ttdef"><b>Definition</b> <a href="vcardparser_8c_source.html#l00193">vcardparser.c:193</a></div></div>
+<div class="ttc" id="avcardparser_8c_html_a637b3043ec5726a07fb325ef9e7e7ee8"><div class="ttname"><a href="#a637b3043ec5726a07fb325ef9e7e7ee8">IS_CTRL</a></div><div class="ttdeci">#define IS_CTRL(ch)</div><div class="ttdef"><b>Definition</b> <a href="vcardparser_8c_source.html#l00195">vcardparser.c:195</a></div></div>
 </div><!-- fragment -->
-<p class="definition">Definition at line <a class="el" href="vcardparser_8c_source.html#l00195">195</a> of file <a class="el" href="vcardparser_8c_source.html">vcardparser.c</a>.</p>
+<p class="definition">Definition at line <a class="el" href="vcardparser_8c_source.html#l00197">197</a> of file <a class="el" href="vcardparser_8c_source.html">vcardparser.c</a>.</p>
 
 </div>
 </div>
@@ -273,7 +275,7 @@ Functions</h2></td></tr>
 </div><div class="memdoc">
 <b>Value:</b><div class="fragment"><div class="line">state-&gt;p += I</div>
 </div><!-- fragment -->
-<p class="definition">Definition at line <a class="el" href="vcardparser_8c_source.html#l00192">192</a> of file <a class="el" href="vcardparser_8c_source.html">vcardparser.c</a>.</p>
+<p class="definition">Definition at line <a class="el" href="vcardparser_8c_source.html#l00194">194</a> of file <a class="el" href="vcardparser_8c_source.html">vcardparser.c</a>.</p>
 
 </div>
 </div>
@@ -293,7 +295,7 @@ Functions</h2></td></tr>
 </div><div class="memdoc">
 <b>Value:</b><div class="fragment"><div class="line">((ch) &gt; 0 &amp;&amp; (ch) &lt;= 0x1f &amp;&amp; (ch) != <span class="charliteral">&#39;\r&#39;</span> &amp;&amp; (ch) != <span class="charliteral">&#39;\n&#39;</span> &amp;&amp; (ch) != <span class="charliteral">&#39;\t&#39;</span>)</div>
 </div><!-- fragment -->
-<p class="definition">Definition at line <a class="el" href="vcardparser_8c_source.html#l00193">193</a> of file <a class="el" href="vcardparser_8c_source.html">vcardparser.c</a>.</p>
+<p class="definition">Definition at line <a class="el" href="vcardparser_8c_source.html#l00195">195</a> of file <a class="el" href="vcardparser_8c_source.html">vcardparser.c</a>.</p>
 
 </div>
 </div>
@@ -318,7 +320,7 @@ Functions</h2></td></tr>
 <b>Value:</b><div class="fragment"><div class="line">X = <a class="code hl_function" href="icalmemory_8c.html#a9b645edbcc1a05dbb64df5d86adbc367">icalmemory_new_buffer</a>(<span class="keyword">sizeof</span>(<span class="keyword">struct</span> Y))</div>
 <div class="ttc" id="aicalmemory_8c_html_a9b645edbcc1a05dbb64df5d86adbc367"><div class="ttname"><a href="icalmemory_8c.html#a9b645edbcc1a05dbb64df5d86adbc367">icalmemory_new_buffer</a></div><div class="ttdeci">void * icalmemory_new_buffer(size_t size)</div><div class="ttdoc">Creates new buffer with the specified size.</div><div class="ttdef"><b>Definition</b> <a href="icalmemory_8c_source.html#l00315">icalmemory.c:315</a></div></div>
 </div><!-- fragment -->
-<p class="definition">Definition at line <a class="el" href="vcardparser_8c_source.html#l00190">190</a> of file <a class="el" href="vcardparser_8c_source.html">vcardparser.c</a>.</p>
+<p class="definition">Definition at line <a class="el" href="vcardparser_8c_source.html#l00192">192</a> of file <a class="el" href="vcardparser_8c_source.html">vcardparser.c</a>.</p>
 
 </div>
 </div>
@@ -338,7 +340,7 @@ Functions</h2></td></tr>
 </div><div class="memdoc">
 <b>Value:</b><div class="fragment"><div class="line">state-&gt;itemstart = state-&gt;p</div>
 </div><!-- fragment -->
-<p class="definition">Definition at line <a class="el" href="vcardparser_8c_source.html#l00189">189</a> of file <a class="el" href="vcardparser_8c_source.html">vcardparser.c</a>.</p>
+<p class="definition">Definition at line <a class="el" href="vcardparser_8c_source.html#l00191">191</a> of file <a class="el" href="vcardparser_8c_source.html">vcardparser.c</a>.</p>
 
 </div>
 </div>
@@ -358,7 +360,7 @@ Functions</h2></td></tr>
 </div><div class="memdoc">
 <b>Value:</b><div class="fragment"><div class="line">buf_putc(&amp;state-&gt;buf, C)</div>
 </div><!-- fragment -->
-<p class="definition">Definition at line <a class="el" href="vcardparser_8c_source.html#l00191">191</a> of file <a class="el" href="vcardparser_8c_source.html">vcardparser.c</a>.</p>
+<p class="definition">Definition at line <a class="el" href="vcardparser_8c_source.html#l00193">193</a> of file <a class="el" href="vcardparser_8c_source.html">vcardparser.c</a>.</p>
 
 </div>
 </div>
@@ -388,6 +390,7 @@ Functions</h2></td></tr>
 <tr><td class="fieldname"><a id="ab422b310a9b5be11ddd3217bbf1392cdadf4a2f04312cc70ed0f3f542770543fa" name="ab422b310a9b5be11ddd3217bbf1392cdadf4a2f04312cc70ed0f3f542770543fa"></a>PE_NAME_INVALID&#160;</td><td class="fielddoc"></td></tr>
 <tr><td class="fieldname"><a id="ab422b310a9b5be11ddd3217bbf1392cda067d5b808f54f27942bec6a69fda211a" name="ab422b310a9b5be11ddd3217bbf1392cda067d5b808f54f27942bec6a69fda211a"></a>PE_PARAMVALUE_EOF&#160;</td><td class="fielddoc"></td></tr>
 <tr><td class="fieldname"><a id="ab422b310a9b5be11ddd3217bbf1392cdad9937c23a02964c484db3ee923c8b174" name="ab422b310a9b5be11ddd3217bbf1392cdad9937c23a02964c484db3ee923c8b174"></a>PE_PARAMVALUE_EOL&#160;</td><td class="fielddoc"></td></tr>
+<tr><td class="fieldname"><a id="ab422b310a9b5be11ddd3217bbf1392cda09708839bcdf37acef61819d2be5d3bd" name="ab422b310a9b5be11ddd3217bbf1392cda09708839bcdf37acef61819d2be5d3bd"></a>PE_PARAMVALUE_INVALID&#160;</td><td class="fielddoc"></td></tr>
 <tr><td class="fieldname"><a id="ab422b310a9b5be11ddd3217bbf1392cdadf0e22144600138a172423269036011b" name="ab422b310a9b5be11ddd3217bbf1392cdadf0e22144600138a172423269036011b"></a>PE_QSTRING_EOF&#160;</td><td class="fielddoc"></td></tr>
 <tr><td class="fieldname"><a id="ab422b310a9b5be11ddd3217bbf1392cdaffee69308cae4fbdf7598df3d3f2030d" name="ab422b310a9b5be11ddd3217bbf1392cdaffee69308cae4fbdf7598df3d3f2030d"></a>PE_QSTRING_EOL&#160;</td><td class="fielddoc"></td></tr>
 <tr><td class="fieldname"><a id="ab422b310a9b5be11ddd3217bbf1392cdaa84e8ba141b0f43af471ae3cdf9c5b3d" name="ab422b310a9b5be11ddd3217bbf1392cdaa84e8ba141b0f43af471ae3cdf9c5b3d"></a>PE_QSTRING_EOV&#160;</td><td class="fielddoc"></td></tr>
@@ -396,7 +399,7 @@ Functions</h2></td></tr>
 <tr><td class="fieldname"><a id="ab422b310a9b5be11ddd3217bbf1392cdae94e8fea7f3ea07993905acac2dda3c4" name="ab422b310a9b5be11ddd3217bbf1392cdae94e8fea7f3ea07993905acac2dda3c4"></a>PE_NUMERR&#160;</td><td class="fielddoc"></td></tr>
 </table>
 
-<p class="definition">Definition at line <a class="el" href="vcardparser_8c_source.html#l00038">38</a> of file <a class="el" href="vcardparser_8c_source.html">vcardparser.c</a>.</p>
+<p class="definition">Definition at line <a class="el" href="vcardparser_8c_source.html#l00039">39</a> of file <a class="el" href="vcardparser_8c_source.html">vcardparser.c</a>.</p>
 
 </div>
 </div>
@@ -420,7 +423,7 @@ Functions</h2></td></tr>
       </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="vcardparser_8c_source.html#l00097">97</a> of file <a class="el" href="vcardparser_8c_source.html">vcardparser.c</a>.</p>
+<p class="definition">Definition at line <a class="el" href="vcardparser_8c_source.html#l00099">99</a> of file <a class="el" href="vcardparser_8c_source.html">vcardparser.c</a>.</p>
 
 </div>
 </div>
@@ -439,7 +442,7 @@ Functions</h2></td></tr>
       </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="vcardparser_8c_source.html#l00967">967</a> of file <a class="el" href="vcardparser_8c_source.html">vcardparser.c</a>.</p>
+<p class="definition">Definition at line <a class="el" href="vcardparser_8c_source.html#l00974">974</a> of file <a class="el" href="vcardparser_8c_source.html">vcardparser.c</a>.</p>
 
 </div>
 </div>
@@ -458,7 +461,7 @@ Functions</h2></td></tr>
       </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="vcardparser_8c_source.html#l01010">1010</a> of file <a class="el" href="vcardparser_8c_source.html">vcardparser.c</a>.</p>
+<p class="definition">Definition at line <a class="el" href="vcardparser_8c_source.html#l01019">1019</a> of file <a class="el" href="vcardparser_8c_source.html">vcardparser.c</a>.</p>
 
 </div>
 </div>
@@ -493,7 +496,7 @@ Functions</h2></td></tr>
 <p>For example, the callback might return VCARD_TEXT_VALUE when parsing an x-property named "X-ABLabel".</p>
 <p>This function is not reentrant. Depending on libical is built, the callback either is registered as a process-global or thread-local variable. </p>
 
-<p class="definition">Definition at line <a class="el" href="vcardparser_8c_source.html#l01037">1037</a> of file <a class="el" href="vcardparser_8c_source.html">vcardparser.c</a>.</p>
+<p class="definition">Definition at line <a class="el" href="vcardparser_8c_source.html#l01046">1046</a> of file <a class="el" href="vcardparser_8c_source.html">vcardparser.c</a>.</p>
 
 </div>
 </div>
