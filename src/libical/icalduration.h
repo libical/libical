@@ -141,7 +141,7 @@ LIBICAL_ICAL_EXPORT int icaldurationtype_as_seconds(struct icaldurationtype dura
  * encountered, it sets ::icalerrno to ::ICAL_MALFORMEDDATA_ERROR and returns zero.
  *
  * @see icaldurationtype_as_seconds().
-  *
+ *
  */
 LIBICAL_ICAL_EXPORT int icaldurationtype_as_utc_seconds(struct icaldurationtype duration);
 
