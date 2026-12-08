@@ -1511,7 +1511,7 @@ static void test_allocation_failures(void)
     const bool estate = icalerror_get_errors_are_fatal();
     icalcomponent *comp;
     icalproperty *prop;
-    icalparser *parser;
+    const icalparser *parser;
 
     icalerror_set_errors_are_fatal(false);
 
@@ -9624,16 +9624,9 @@ int main(int argc, const char *argv[])
     int do_header = 0;
     int failed_count = 0;
 
-#if !defined(MEMORY_CONSISTENCY)
-    // With MEMORY_CONSISTENCY we are building the entire library using the
-    // test_* functions; therefore, no need to set them here again.
-
-    // We specify special versions of malloc et al. that perform some extra verifications.
-    // Most notably they ensure, that memory allocated with icalmemory_new_buffer() is freed
-    // using icalmemory_free() rather than using free() directly and vice versa. Failing to
-    // do so would cause the test to fail with assertions or access violations.
+    // Use this executable's allocator so allocation limits and leak checks
+    // observe the same state, even when the shared library has its own copy.
     icalmemory_set_mem_alloc_funcs(&test_malloc, &test_realloc, &test_free);
-#endif
 
     icaltimezone_set_zone_directory(TEST_ZONEDIR);
     icaltimezone_set_tzid_prefix(TESTS_TZID_PREFIX);
