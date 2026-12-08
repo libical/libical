@@ -14,7 +14,9 @@ the calling application's job to deal with these missing properties as they see 
 
 ### Recurrence Rule section 3.3.10
 
-* FREQ=YEARLY, BYYEARDAY can't be combined with BYWEEKNO, BYMONTH or BYMONTHDAY
+* FREQ=YEARLY, BYYEARDAY can't be combined with BYWEEKNO or BYMONTHDAY.
+  Combining BYYEARDAY with BYMONTH is supported for the default SKIP=OMIT,
+  but not with SKIP=BACKWARD or SKIP=FORWARD.
 
      ref: <https://github.com/libical/libical/blob/cfd401b9d043214395888de1d9daf52263e3245b/src/libical/icalrecur.c#L2882>
 
