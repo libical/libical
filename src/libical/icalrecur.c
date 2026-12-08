@@ -3202,6 +3202,7 @@ static void expand_year_days(icalrecur_iterator *impl, int year)
     int i;
     short days_in_year = (short)get_days_in_year(impl, year);
     short doy;
+    const bool limit_year_days_by_month = has_by_data(impl, ICAL_BY_YEAR_DAY) && has_by_data(impl, ICAL_BY_MONTH);
 
     daysmask_clearall(impl->days);
 
@@ -3210,9 +3211,8 @@ static void expand_year_days(icalrecur_iterator *impl, int year)
     impl->period_start = occurrence_as_icaltime(impl, 0);
 
     if (has_by_data(impl, ICAL_BY_YEAR_DAY)) {
-        /* We only support BYYEARDAY + BYDAY */
-        if (has_by_data(impl, ICAL_BY_WEEK_NO) ||
-            has_by_data(impl, ICAL_BY_MONTH) || has_by_data(impl, ICAL_BY_MONTH_DAY)) {
+        if (has_by_data(impl, ICAL_BY_WEEK_NO) || has_by_data(impl, ICAL_BY_MONTH_DAY) ||
+            (limit_year_days_by_month && impl->rule->skip != ICAL_SKIP_OMIT)) {
             icalerror_set_errno(ICAL_UNIMPLEMENTED_ERROR);
             return;
         }
@@ -3248,6 +3248,22 @@ static void expand_year_days(icalrecur_iterator *impl, int year)
                 }
             } else if (doy < 0) {
                 doy += days_in_year + 1;
+            }
+
+            /* A year day is already a complete date. BYMONTH limits those
+               dates rather than expanding DTSTART's day in each month. */
+            if (limit_year_days_by_month) {
+                int month = __icaltime_from_day_of_year(impl, doy, year, NULL).month;
+                const icalrecurrence_by_data *months = &impl->bydata[ICAL_BY_MONTH].by;
+                int j;
+                for (j = 0; j < months->size; j++) {
+                    if (months->data[j] == month) {
+                        break;
+                    }
+                }
+                if (j == months->size) {
+                    continue;
+                }
             }
 
             daysmask_add_day(impl, doy);
@@ -3318,7 +3334,7 @@ static void expand_year_days(icalrecur_iterator *impl, int year)
             has_by_data(impl, ICAL_BY_YEAR_DAY) || has_by_data(impl, ICAL_BY_MONTH_DAY); //NOLINT(readability-implicit-bool-conversion)
         int first_dow, last_dow;
 
-        if (limiting && impl->rule->skip != ICAL_SKIP_OMIT) {
+        if (limiting && (impl->rule->skip != ICAL_SKIP_OMIT || limit_year_days_by_month)) {
             limit_by_day(impl, year);
             return;
         }
