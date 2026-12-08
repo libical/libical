@@ -478,15 +478,17 @@ static int get_alarm_properties(icalcomponent *comp, VObject *object,
         /* Email alarms must have a SUMMARY, a DESCRIPTION, and an ATTENDEE. */
         if (!attendee_prop) {
             is_valid_alarm = 0;
-        } else if (!summary_prop || !description_prop) {
-            if (!summary_prop && defaults->alarm_description) {
-                summary_prop = icalproperty_new_summary(defaults->alarm_description);
-                icalcomponent_add_property(comp, summary_prop);
-            }
+        } else {
+            if (defaults && defaults->alarm_description) {
+                if (!summary_prop) {
+                    summary_prop = icalproperty_new_summary(defaults->alarm_description);
+                    icalcomponent_add_property(comp, summary_prop);
+                }
 
-            if (!description_prop && defaults->alarm_description) {
-                description_prop = icalproperty_new_description(defaults->alarm_description);
-                icalcomponent_add_property(comp, description_prop);
+                if (!description_prop) {
+                    description_prop = icalproperty_new_description(defaults->alarm_description);
+                    icalcomponent_add_property(comp, description_prop);
+                }
             }
 
             if (!summary_prop || !description_prop) {
