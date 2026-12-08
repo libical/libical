@@ -1102,6 +1102,38 @@ static void test_recur_iterator_prev_after_end(void)
     icalrecurrencetype_unref(recurrence);
 }
 
+/* A BY* value that never lines up with the INTERVAL has no occurrence before
+   DTSTART. Going back must say so instead of searching forever. */
+static void test_recur_iterator_prev_unmatched_by(void)
+{
+    static const struct {
+        const char *rule;
+        const char *dtstart;
+    } cases[] = {
+        {"FREQ=SECONDLY;INTERVAL=30;BYSECOND=6", "20250101T051005"},
+        {"FREQ=MINUTELY;INTERVAL=2;BYMINUTE=1", "20250101T050000"},
+        {"FREQ=HOURLY;INTERVAL=2;BYHOUR=1", "20250101T000000"}};
+
+    const bool estate = icalerror_get_errors_are_fatal();
+    icalerror_set_errors_are_fatal(false);
+
+    for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
+        struct icalrecurrencetype *recurrence = icalrecurrencetype_new_from_string(cases[i].rule);
+        icalrecur_iterator *iterator =
+            icalrecur_iterator_new(recurrence, icaltime_from_string(cases[i].dtstart));
+        ok(cases[i].rule, iterator != NULL);
+        if (iterator) {
+            ok("icalrecur_iterator_prev finds no occurrence before DTSTART",
+               icaltime_is_null_time(icalrecur_iterator_prev(iterator)));
+            icalrecur_iterator_free(iterator);
+        }
+        icalrecurrencetype_unref(recurrence);
+    }
+
+    icalerror_clear_errno();
+    icalerror_set_errors_are_fatal(estate);
+}
+
 /* A DATE DTSTART has no time of day to step, so a SECONDLY, MINUTELY or
    HOURLY rule never advanced and expanding it looped forever. */
 static void test_recur_iterator_date_subdaily(void)
@@ -9524,6 +9556,7 @@ int main(int argc, const char *argv[])
     test_run("Test weekly icalrecur_iterator on January 1", test_recur_iterator_on_jan_1, do_test, do_header);
     test_run("Test icalrecur_iterator reverse range without UNTIL", test_recur_iterator_reverse_range, do_test, do_header);
     test_run("Test icalrecur_iterator_prev after the end", test_recur_iterator_prev_after_end, do_test, do_header);
+    test_run("Test icalrecur_iterator_prev with a BY* value off the INTERVAL", test_recur_iterator_prev_unmatched_by, do_test, do_header);
     test_run("Test icalrecur_iterator with a DATE DTSTART and sub-daily frequency", test_recur_iterator_date_subdaily, do_test, do_header);
     test_run("Test icalrecur_iterator_set_start after next", test_recur_iterator_set_start_after_next, do_test, do_header);
     test_run("Test icalrecur_iterator_set_start with an INTERVAL", test_recur_iterator_set_start_interval, do_test, do_header);

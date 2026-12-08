@@ -7,7 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [4.0.10] - Unreleased
 
-- TBD
+- libical:
+  - `icalrecur_iterator_prev()` no longer loops forever when a BYSECOND, BYMINUTE or BYHOUR
+    value never lines up with the INTERVAL (e.g. `FREQ=SECONDLY;INTERVAL=30;BYSECOND=6`);
+    the search is bounded like `icalrecur_iterator_next()`.
 
 ## [4.0.9] - 2026-12-07
 

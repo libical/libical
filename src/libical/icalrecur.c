@@ -2727,12 +2727,18 @@ static int prev_unit(icalrecur_iterator *impl,
         return 0;
     }
 
+    const size_t max_recurrence_time_count = icallimit_get(ICAL_LIMIT_RECURRENCE_TIME_STANDING_STILL);
     if (has_by_unit) {
         icalrecurrence_iterator_by_data *bydata = &impl->bydata[by_unit];
         if (this_frequency) {
             bydata->index--;
 
-            while (impl->last.year > 0) {
+            /* As in next_unit(), bound the search. When built with ICU the
+             * unit is stepped in the ICU calendar and impl->last does not
+             * change in this loop, so a BY* value that never lines up with
+             * the interval would otherwise loop forever. */
+            size_t stalledCnt = 0;
+            while ((impl->last.year > 0) && (stalledCnt++ < max_recurrence_time_count)) {
                 int last_unit = get_unit(impl);
                 while (bydata->index >= 0) {
                     int cur_by = bydata->by.data[bydata->index];
