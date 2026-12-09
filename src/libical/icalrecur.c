@@ -3214,7 +3214,7 @@ static void expand_year_days(icalrecur_iterator *impl, int year)
     int i;
     short days_in_year = (short)get_days_in_year(impl, year);
     short doy;
-    const bool limit_year_days_by_month = has_by_data(impl, ICAL_BY_YEAR_DAY) && has_by_data(impl, ICAL_BY_MONTH);
+    const bool limit_year_days_by_month = has_by_data(impl, ICAL_BY_YEAR_DAY) && has_by_data(impl, ICAL_BY_MONTH); //NOLINT(readability-implicit-bool-conversion)
 
     daysmask_clearall(impl->days);
 
