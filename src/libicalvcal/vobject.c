@@ -22,6 +22,12 @@ DFARS 252.227-7013 or 48 CFR 52.227-19, as applicable.
 
 #include "vobject.h"
 
+#if defined(HAVE_ICONV)
+#include <errno.h>
+#include <iconv.h>
+#include <stdint.h>
+#endif
+
 #define NAME_OF(o)                      o->id
 #define VALUE_TYPE(o)                   o->valType
 #define STRINGZ_VALUE_OF(o)             o->val.strs
@@ -1341,6 +1347,111 @@ char* writeMemVObjects(char *s, int *len, VObject *list)
 /*----------------------------------------------------------------------
   APIs to do fake Unicode stuff.
   ----------------------------------------------------------------------*/
+
+#if defined(HAVE_ICONV)
+/*
+ * Convert UTF-8 to wide chars.
+ *
+ * The only place where this spells Unicode is 1.) in "UTF-8", 2.) when it does
+ * the secondary pass to replace \n and \r with U+2028 and 2029, respectively.
+ * That step blindly pretends wchar_t shares the Unicode codepoints (happens to
+ * work for the important contemporary platforms, but otherwise is nonsense).
+ */
+#if defined(__GNUC__) && !defined(__clang__)
+#pragma GCC diagnostic push
+#pragma GCC diagnostic ignored "-Wanalyzer-malloc-leak"
+#endif
+wchar_t* fakeUnicode(const char *ps, size_t *bytes)
+{
+    /*
+     * Assuming the input were all ASCII, then
+     *
+     * 	method1_out_size = zs * sizeof(wchar_t)
+     *
+     * would make sense. But if the input were all 3-byte UTF-8 codepoints,
+     * then that would be a large wasteful allocation, and
+     *
+     * 	method2_out_size = zs * sizeof(wchar_t) / 3
+     *
+     * would be more reasonable. Since there is no way of knowing in
+     * advance what is in @ps, method 1 will be chosen if that is a 1KB
+     * allocation (or less), and method 2 otherwise. From there, the
+     * standard exponential progression for realloc is applied.
+     */
+
+    if (!ps) {
+        return (wchar_t *)0;
+    }
+
+    size_t zs = strlen(ps), out_size, out_rem;
+    char *out_block, *out_iter;
+    iconv_t conv = iconv_open("wchar_t", "utf-8");
+
+    if (conv == (iconv_t)-1)
+        return (wchar_t *)0;
+
+    if (zs >= (SIZE_MAX - sizeof(wchar_t)) / sizeof(wchar_t)) {
+        /* Input is larger than anything we want to handle */
+        iconv_close(conv);
+        return (wchar_t *)0;
+    }
+    /* Initial allocation size as per above. */
+    out_size = out_rem = zs * sizeof(wchar_t);
+    if (out_size >= 1024 - sizeof(wchar_t))
+        out_size /= 3;
+    out_block = malloc(out_size + sizeof(wchar_t));
+    if (!out_block) {
+        iconv_close(conv);
+        return (wchar_t *)0;
+    }
+    memset(out_block, '\0', out_size + sizeof(wchar_t));
+
+    out_iter = out_block;
+    while (zs > 0) {
+        errno = 0;
+        size_t ret = iconv(conv, (char **)&ps, &zs, &out_iter, &out_rem);
+        if (ret != (size_t)-1)
+            continue;
+        // iconv errored
+        if (errno == EILSEQ || errno == EINVAL) {
+            // start again
+            ++ps;
+            --zs;
+            continue;
+        }
+        if (errno != E2BIG)
+            break;
+        out_rem  += out_size;
+        out_size *= 2;
+        char *new_block = malloc(out_size + sizeof(wchar_t));
+        if (!new_block) {
+            free(out_block);
+            iconv_close(conv);
+            return (wchar_t *)0;
+        }
+        out_iter = new_block + (out_iter - out_block);
+        free(out_block);
+        out_block = new_block;
+        memset(out_block, '\0', out_size + sizeof(wchar_t));
+    }
+    iconv_close(conv);
+
+    wchar_t *wide = (wchar_t *)out_block, *p = wide;
+    for (; p < (wchar_t *)(out_block + out_size - out_rem); ++p) {
+        if (*p == '\n')
+            *p = 0x2028;
+        else if (*p == '\r')
+            *p = 0x2029;
+    }
+    *p = L'\0';
+    if (bytes != NULL)
+        *bytes = (char *)p - out_block;
+    return wide;
+}
+#if defined(__GNUC__) && !defined(__clang__)
+#pragma GCC diagnostic pop
+#endif
+#else
 wchar_t* fakeUnicode(const char *ps, size_t *bytes)
 {
     wchar_t *r, *pw;
@@ -1369,6 +1480,7 @@ wchar_t* fakeUnicode(const char *ps, size_t *bytes)
 
     return r;
 }
+#endif
 
 int uStrLen(const wchar_t *u)
 {

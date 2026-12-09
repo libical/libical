@@ -10,7 +10,11 @@
         {
             "name": "berkeleydb",
             "platform": "windows"
+        },
+        {
+            "name": "libiconv",
+            "platform": "windows"
         }
     ],
-    "builtin-baseline": "afeb285c9e2e015292985856b9382ea1d82a4492"
+    "builtin-baseline": "d208d23cd962bdc2a61cc44f3cc64ed671ddc8bd"
 }
