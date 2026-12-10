@@ -49,10 +49,15 @@ struct icaldurationtype icaldurationtype_from_string(const char *str)
     int time_flag = 0;
     int date_flag = 0;
     int digits = -1;
-    int size = (int)strlen(str);
+    int size;
     char p;
     struct icaldurationtype d;
 
+    if (str == 0) {
+        goto error;
+    }
+
+    size = (int)strlen(str);
     memset(&d, 0, sizeof(struct icaldurationtype));
 
     for (i = 0; i != size; i++) {
