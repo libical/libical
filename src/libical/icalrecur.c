@@ -3972,7 +3972,7 @@ struct icaltimetype icalrecur_iterator_next(icalrecur_iterator *impl)
             stalledCnt = 0;
         }
 
-        searching = (lastTimeCompare == 0) ||
+        searching = (lastTimeCompare == 0) || //NOLINT(readability-implicit-bool-conversion)
                     icaltime_compare(impl->last, impl->istart) < 0 ||
                     (!check_contracting_rules(impl)) ||
                     (hasSetPos && !check_setpos(impl, 1));
