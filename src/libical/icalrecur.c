@@ -3894,7 +3894,6 @@ struct icaltimetype icalrecur_iterator_next(icalrecur_iterator *impl)
     /* Iterate until we get the next valid time */
     size_t stalledCnt = 0;
     const size_t max_recurrence_time_count = icallimit_get(ICAL_LIMIT_RECURRENCE_TIME_STANDING_STILL);
-    int lastTimeCompare = 0;
     bool hasSetPos = has_by_data(impl, ICAL_BY_SET_POS);
     int checkContractingRules = (int)check_contracting_rules(impl);
     size_t cntRecurrences = 0;
@@ -3964,7 +3963,7 @@ struct icaltimetype icalrecur_iterator_next(icalrecur_iterator *impl)
         }
 
         // is time standing still? if so, break out of here
-        lastTimeCompare = icaltime_compare(impl->last, impl_last.last);
+        const int lastTimeCompare = icaltime_compare(impl->last, impl_last.last);
         if (lastTimeCompare == 0) {
             if (stalledCnt++ == max_recurrence_time_count) {
                 break;
