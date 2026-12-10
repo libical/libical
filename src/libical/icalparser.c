@@ -98,6 +98,11 @@ icalparser *icalparser_new(void)
 
     impl->root_component = 0;
     impl->components = icalpvl_newlist();
+    if (!impl->components) {
+        icalmemory_free_buffer(impl);
+        return 0;
+    }
+
     impl->level = 0;
     impl->state = ICALPARSER_SUCCESS;
     impl->tmp_buf_size = TMP_BUF_SIZE;
