@@ -2727,12 +2727,18 @@ static int prev_unit(icalrecur_iterator *impl,
         return 0;
     }
 
+    const size_t max_recurrence_time_count = icallimit_get(ICAL_LIMIT_RECURRENCE_TIME_STANDING_STILL);
     if (has_by_unit) {
         icalrecurrence_iterator_by_data *bydata = &impl->bydata[by_unit];
         if (this_frequency) {
             bydata->index--;
 
-            while (impl->last.year > 0) {
+            /* As in next_unit(), bound the search. When built with ICU the
+             * unit is stepped in the ICU calendar and impl->last does not
+             * change in this loop, so a BY* value that never lines up with
+             * the interval would otherwise loop forever. */
+            size_t stalledCnt = 0;
+            while ((impl->last.year > 0) && (stalledCnt++ < max_recurrence_time_count)) {
                 int last_unit = get_unit(impl);
                 while (bydata->index >= 0) {
                     int cur_by = bydata->by.data[bydata->index];
@@ -3202,6 +3208,7 @@ static void expand_year_days(icalrecur_iterator *impl, int year)
     int i;
     short days_in_year = (short)get_days_in_year(impl, year);
     short doy;
+    const bool limit_year_days_by_month = has_by_data(impl, ICAL_BY_YEAR_DAY) && has_by_data(impl, ICAL_BY_MONTH); //NOLINT(readability-implicit-bool-conversion)
 
     daysmask_clearall(impl->days);
 
@@ -3210,9 +3217,8 @@ static void expand_year_days(icalrecur_iterator *impl, int year)
     impl->period_start = occurrence_as_icaltime(impl, 0);
 
     if (has_by_data(impl, ICAL_BY_YEAR_DAY)) {
-        /* We only support BYYEARDAY + BYDAY */
-        if (has_by_data(impl, ICAL_BY_WEEK_NO) ||
-            has_by_data(impl, ICAL_BY_MONTH) || has_by_data(impl, ICAL_BY_MONTH_DAY)) {
+        if (has_by_data(impl, ICAL_BY_WEEK_NO) || has_by_data(impl, ICAL_BY_MONTH_DAY) ||
+            (limit_year_days_by_month && impl->rule->skip != ICAL_SKIP_OMIT)) {
             icalerror_set_errno(ICAL_UNIMPLEMENTED_ERROR);
             return;
         }
@@ -3248,6 +3254,22 @@ static void expand_year_days(icalrecur_iterator *impl, int year)
                 }
             } else if (doy < 0) {
                 doy += days_in_year + 1;
+            }
+
+            /* A year day is already a complete date. BYMONTH limits those
+               dates rather than expanding DTSTART's day in each month. */
+            if (limit_year_days_by_month) {
+                int month = __icaltime_from_day_of_year(impl, doy, year, NULL).month;
+                const icalrecurrence_by_data *months = &impl->bydata[ICAL_BY_MONTH].by;
+                int j;
+                for (j = 0; j < months->size; j++) {
+                    if (months->data[j] == month) {
+                        break;
+                    }
+                }
+                if (j == months->size) {
+                    continue;
+                }
             }
 
             daysmask_add_day(impl, doy);
@@ -3318,7 +3340,7 @@ static void expand_year_days(icalrecur_iterator *impl, int year)
             has_by_data(impl, ICAL_BY_YEAR_DAY) || has_by_data(impl, ICAL_BY_MONTH_DAY); //NOLINT(readability-implicit-bool-conversion)
         int first_dow, last_dow;
 
-        if (limiting && impl->rule->skip != ICAL_SKIP_OMIT) {
+        if (limiting && (impl->rule->skip != ICAL_SKIP_OMIT || limit_year_days_by_month)) {
             limit_by_day(impl, year);
             return;
         }
@@ -3872,11 +3894,11 @@ struct icaltimetype icalrecur_iterator_next(icalrecur_iterator *impl)
     /* Iterate until we get the next valid time */
     size_t stalledCnt = 0;
     const size_t max_recurrence_time_count = icallimit_get(ICAL_LIMIT_RECURRENCE_TIME_STANDING_STILL);
-    int lastTimeCompare = 0;
     bool hasSetPos = has_by_data(impl, ICAL_BY_SET_POS);
     int checkContractingRules = (int)check_contracting_rules(impl);
     size_t cntRecurrences = 0;
     const size_t max_recurrences = icallimit_get(ICAL_LIMIT_RECURRENCE_SEARCH);
+    bool searching = true;
     do {
         switch (impl->rule->freq) {
         case ICAL_SECONDLY_RECURRENCE:
@@ -3941,7 +3963,7 @@ struct icaltimetype icalrecur_iterator_next(icalrecur_iterator *impl)
         }
 
         // is time standing still? if so, break out of here
-        lastTimeCompare = icaltime_compare(impl->last, impl_last.last);
+        const int lastTimeCompare = icaltime_compare(impl->last, impl_last.last);
         if (lastTimeCompare == 0) {
             if (stalledCnt++ == max_recurrence_time_count) {
                 break;
@@ -3949,11 +3971,21 @@ struct icaltimetype icalrecur_iterator_next(icalrecur_iterator *impl)
         } else {
             stalledCnt = 0;
         }
-    } while ((cntRecurrences++ < max_recurrences) &&
-             ((lastTimeCompare == 0) ||
-              icaltime_compare(impl->last, impl->istart) < 0 ||
-              (!check_contracting_rules(impl)) ||
-              (hasSetPos && !check_setpos(impl, 1))));
+
+        searching = (lastTimeCompare == 0) || //NOLINT(readability-implicit-bool-conversion)
+                    icaltime_compare(impl->last, impl->istart) < 0 ||
+                    (!check_contracting_rules(impl)) ||
+                    (hasSetPos && !check_setpos(impl, 1));
+    } while (searching && (cntRecurrences++ < max_recurrences));
+
+    if (searching) {
+        /* Time stood still or the search limit was reached before a time
+           matched the rule: there is no next instance. Don't return the
+           last candidate, which isn't one. Reset to the last valid instance. */
+        *impl = impl_last;
+        set_datetime(impl, impl_last.last);
+        return icaltime_null_time();
+    }
 
     impl->occurrence_no++;
 
