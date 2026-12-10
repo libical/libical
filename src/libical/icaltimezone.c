@@ -2015,6 +2015,11 @@ static bool icaltimezone_load_builtin_timezone(icaltimezone *zone)
          */
 
         parser = icalparser_new();
+        if (!parser) {
+            fclose(fp);
+            goto out;
+        }
+
         icalparser_set_gen_data(parser, fp);
         comp = icalparser_parse(parser, icaltimezone_load_get_line_fn);
         icalparser_free(parser);
