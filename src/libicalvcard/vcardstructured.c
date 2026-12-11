@@ -89,6 +89,7 @@ vcardstructuredtype *vcardstructured_new_from_string(const char *str)
     vcardstrarray *field = vcardstrarray_new(2);
     vcardstructured_set_field_at(st, st->num_fields, field);
 
+    const size_t max_values = icallimit_get(ICAL_LIMIT_PROPERTY_VALUES);
     size_t cnt = 0;
     const size_t max_chars = icallimit_get(ICAL_LIMIT_PARSE_SEARCH);
     do {
@@ -105,7 +106,7 @@ vcardstructuredtype *vcardstructured_new_from_string(const char *str)
             vcardstructured_set_field_at(st, st->num_fields, field);
         }
 
-    } while (*str++ != '\0' && cnt++ < max_chars);
+    } while (*str++ != '\0' && (field->num_elements < max_values) && (cnt++ < max_chars));
 
     return st;
 }
