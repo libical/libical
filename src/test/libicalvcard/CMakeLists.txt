@@ -70,6 +70,7 @@ if(LIBICAL_BUILD_TESTING_BIGFUZZ)
     505903588 # MSAN Use-of-uninitialized value
     523004109 # out-of-memory
     564162771 # UBSAN cpu time-out exceeds 60s
+    591290792 # ASAN cpu time-out exceeds 60s
   )
   if(LIBICAL_BUILD_TESTING_LONGRUNNING)
     list(
