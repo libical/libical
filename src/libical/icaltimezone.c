@@ -384,8 +384,11 @@ static bool icaltimezone_get_vtimezone_properties(icaltimezone *zone, icalcompon
     }
     zone->component = component;
 
-    icalmemory_free_buffer(zone->location);
-    zone->location = icaltimezone_get_location_from_vtimezone(component);
+    /* Do not replace the location of a builtin zone. Other threads read it
+       without the builtin lock. The VTIMEZONE has the same location. */
+    if (!zone->location) {
+        zone->location = icaltimezone_get_location_from_vtimezone(component);
+    }
 
     icalmemory_free_buffer(zone->tznames);
     zone->tznames = icaltimezone_get_tznames_from_vtimezone(component);
