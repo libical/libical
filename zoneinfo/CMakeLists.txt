@@ -3,27 +3,8 @@
 
 install(FILES zones.tab DESTINATION ${SHARE_INSTALL_DIR}/libical/zoneinfo)
 
-set(zoneinfodir
-  Africa
-  America
-  America/North_Dakota
-  America/Indiana
-  America/Kentucky
-  America/Argentina
-  Antarctica
-  Arctic
-  Asia
-  Atlantic
-  Australia
-  Europe
-  Indian
-  Pacific
+install(
+  DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/"
+  DESTINATION ${SHARE_INSTALL_DIR}/libical/zoneinfo
+  FILES_MATCHING PATTERN "*.ics"
 )
-
-foreach(_zoneinfocurrentdir ${zoneinfodir})
-  file(GLOB _icsfile "${_zoneinfocurrentdir}/*.ics")
-  install(
-    FILES ${_icsfile}
-    DESTINATION ${SHARE_INSTALL_DIR}/libical/zoneinfo/${_zoneinfocurrentdir}/
-  )
-endforeach()
