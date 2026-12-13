@@ -1481,15 +1481,23 @@ icaltimezone *icaltimezone_get_builtin_timezone(const char *location)
         return &utc_timezone;
     }
 
+    /* The search can append to builtin_timezones.
+       Hold the builtin lock until the search ends. */
+    if (!icaltimezone_builtin_lock()) {
+        return NULL;
+    }
+
     /* The zones from the system are not stored in alphabetical order,
        so we just do a sequential search */
     for (lower = 0; lower < builtin_timezones->num_elements; lower++) {
         zone = icalarray_element_at(builtin_timezones, lower);
         const char *zone_location = icaltimezone_get_location(zone);
         if (zone_location && strcmp(location, zone_location) == 0) {
-            return zone;
+            goto out;
         }
     }
+
+    zone = NULL;
 
     /* Check whether file exists, but is not mentioned in zone.tab.
        It means it's a deprecated timezone, but still available. */
@@ -1500,13 +1508,17 @@ icaltimezone *icaltimezone_get_builtin_timezone(const char *location)
         icaltimezone_init(&tz);
         if (icaltimezone_set_component(&tz, comp)) {
             icalarray_append(builtin_timezones, &tz);
-            return icalarray_element_at(builtin_timezones, builtin_timezones->num_elements - 1);
+            zone = icalarray_element_at(builtin_timezones, builtin_timezones->num_elements - 1);
         } else {
             icalcomponent_free(comp);
         }
     }
 
-    return NULL;
+out:
+    if (!icaltimezone_builtin_unlock()) {
+        return NULL;
+    }
+    return zone;
 }
 
 static struct icaltimetype tm_to_icaltimetype(const struct tm *tm)
