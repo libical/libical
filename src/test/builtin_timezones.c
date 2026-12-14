@@ -98,6 +98,7 @@ static int get_loaders_running(void)
 }
 
 /* Load the VTIMEZONE of each N_LOADERS-th builtin zone. */
+/* cppcheck-suppress constParameterCallback */
 static void *loader_func(void *user_data)
 {
     icalarray *zones = icaltimezone_get_builtin_timezones();
