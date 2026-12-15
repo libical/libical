@@ -6311,6 +6311,40 @@ static void test_zoneinfo_stuff(void)
     icaltimezone_set_system_zone_directory(NULL);
 }
 
+static void test_system_etc_zones(void)
+{
+    const bool builtin = icaltimezone_get_builtin_tzdata();
+    icaltimezone_free_builtin_timezones();
+    icaltimezone_set_builtin_tzdata(false);
+    icaltimezone_set_system_zone_directory("test-zoneinfo");
+
+    icalarray *zones = icaltimezone_get_builtin_timezones();
+    int utc = 0;
+    int gmt = 0;
+    int zulu = 0;
+    for (size_t i = 0; i < zones->num_elements; i++) {
+        icaltimezone *zone = icalarray_element_at(zones, i);
+        const char *location = icaltimezone_get_location(zone);
+        if (strcmp(location, "Etc/GMT+12") == 0) {
+            gmt++;
+            ok("enumerated Etc zone loads", icaltimezone_get_component(zone) != NULL);
+        } else if (strcmp(location, "Etc/UTC") == 0) {
+            utc++;
+        } else if (strcmp(location, "Etc/Zulu") == 0) {
+            zulu++;
+            ok("enumerated Etc alias loads", icaltimezone_get_component(zone) != NULL);
+        }
+    }
+    int_is("include an installed Etc zone missing from zone.tab", gmt, 1);
+    int_is("do not duplicate an existing Etc zone", utc, 1);
+    int_is("include an installed Etc alias", zulu, 1);
+    ok("omit unavailable zones", zones->num_elements == 3);
+
+    icaltimezone_free_builtin_timezones();
+    icaltimezone_set_system_zone_directory(NULL);
+    icaltimezone_set_builtin_tzdata(builtin);
+}
+
 static void test_tzid_path_traversal(void)
 {
     const bool estate = icalerror_get_errors_are_fatal();
@@ -9870,6 +9904,7 @@ int main(int argc, const char *argv[])
     test_run("Test comma in quoted value of x property", test_comma_in_quoted_value, do_test,
              do_header);
     test_run("Test setting/unsetting zoneinfo dir", test_zoneinfo_stuff, do_test, do_header);
+    test_run("Test system Etc zones", test_system_etc_zones, do_test, do_header);
     test_run("Test TZID path traversal is rejected", test_tzid_path_traversal, do_test, do_header);
     test_run("Test TZID with UTC time", test_tzid_with_utc_time, do_test, do_header);
     test_run("Test RECURRENCE-ID TZID", test_recur_tzid, do_test, do_header);

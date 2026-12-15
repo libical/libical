@@ -8,6 +8,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [4.1.0] - Unreleased
 
 - libical:
+  - Include installed `Etc/*` time zones and their aliases in `icaltimezone_get_builtin_timezones()`
+    when using system time zone data, even if they are missing from `zone.tab`.
   - Fix the first BYHOUR value of an HOURLY rule (BYMINUTE of a MINUTELY rule, BYSECOND of a
     SECONDLY rule) after a DTSTART that matches none of the values is no longer skipped:
     `FREQ=HOURLY;BYHOUR=3` with DTSTART 20040311T000000 started at 20040312T030000 instead of

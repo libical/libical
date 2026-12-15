@@ -1796,6 +1796,56 @@ static bool fetch_lat_long_from_string(const char *str,
     return false;
 }
 
+static void add_system_etc_zones(icalarray *zones, const char *zonedir)
+{
+    /* IANA's non-geographic zones (etcetera) and their backward aliases
+       are normally absent from zone.tab. Some installations omit aliases. */
+    static const char *const locations[] = {
+        "Etc/UTC", "Etc/GMT",
+        "Etc/GMT+1", "Etc/GMT+2", "Etc/GMT+3", "Etc/GMT+4", "Etc/GMT+5", "Etc/GMT+6",
+        "Etc/GMT+7", "Etc/GMT+8", "Etc/GMT+9", "Etc/GMT+10", "Etc/GMT+11", "Etc/GMT+12",
+        "Etc/GMT-1", "Etc/GMT-2", "Etc/GMT-3", "Etc/GMT-4", "Etc/GMT-5", "Etc/GMT-6",
+        "Etc/GMT-7", "Etc/GMT-8", "Etc/GMT-9", "Etc/GMT-10", "Etc/GMT-11", "Etc/GMT-12",
+        "Etc/GMT-13", "Etc/GMT-14",
+        "Etc/GMT+0", "Etc/GMT-0", "Etc/GMT0", "Etc/Greenwich", "Etc/UCT", "Etc/Universal", "Etc/Zulu"};
+    const size_t tab_count = zones->num_elements;
+
+    for (size_t i = 0; i < sizeof(locations) / sizeof(locations[0]); i++) {
+        const char *location = locations[i];
+        char path[MAXPATHLEN];
+        struct stat st;
+        int len = snprintf(path, sizeof(path), "%s/%s", zonedir, location);
+        if (len < 0 || (size_t)len >= sizeof(path) || stat(path, &st) != 0 ||
+            !S_ISREG(st.st_mode) || access(path, R_OK) != 0) {
+            continue;
+        }
+
+        size_t j;
+        for (j = 0; j < tab_count; j++) {
+            const icaltimezone *entry = icalarray_element_at(zones, j);
+            if (entry->location && strcmp(entry->location, location) == 0) {
+                break;
+            }
+        }
+        if (j < tab_count) {
+            continue;
+        }
+
+        icaltimezone zone;
+        icaltimezone_init(&zone);
+        zone.location = icalmemory_strdup(location);
+        if (!zone.location) {
+            return;
+        }
+        const size_t count = zones->num_elements;
+        icalarray_append(zones, &zone);
+        if (zones->num_elements == count) {
+            icalmemory_free_buffer(zone.location);
+            return;
+        }
+    }
+}
+
 /**
  * Parses the zones.tab file containing the names and locations of the
  * builtin timezones.
@@ -1950,6 +2000,9 @@ static void icaltimezone_parse_zone_tab(void)
     }
 #endif // __clang_analyzer__
 
+    if (!use_builtin_tzdata) {
+        add_system_etc_zones(timezones, zonedir);
+    }
     builtin_timezones = timezones;
 
     icalmemory_free_buffer(filename);
