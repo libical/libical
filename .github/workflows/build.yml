@@ -14,7 +14,7 @@ jobs:
           - Debug
     runs-on: windows-2022
     steps:
-      - uses: actions/checkout@v2
+      - uses: actions/checkout@v7
       - uses: ilammy/msvc-dev-cmd@v1
         with:
           vsversion: 2022
@@ -47,7 +47,7 @@ jobs:
       CC: clang
       CXX: clang++
     steps:
-      - uses: actions/checkout@v2
+      - uses: actions/checkout@v7
       - name: Install dependencies
         run: |
           sudo apt update
@@ -68,7 +68,7 @@ jobs:
           - Debug
     runs-on: ubuntu-22.04
     steps:
-      - uses: actions/checkout@v2
+      - uses: actions/checkout@v7
       - name: Install dependencies
         run: |
           sudo apt update
@@ -91,7 +91,7 @@ jobs:
     env:
       XML_CATALOG_FILES: /usr/local/etc/xml/catalog
     steps:
-      - uses: actions/checkout@v2
+      - uses: actions/checkout@v7
       - name: Install dependencies
         run: brew install pkg-config ninja glib libxml2 icu4c berkeley-db
       - name: Configure project
@@ -115,7 +115,7 @@ jobs:
     env:
       XML_CATALOG_FILES: /usr/local/etc/xml/catalog
     steps:
-      - uses: actions/checkout@v2
+      - uses: actions/checkout@v7
       - name: Install dependencies
         run: brew install pkg-config ninja glib libxml2 icu4c berkeley-db
       - name: Configure project
