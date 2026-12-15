@@ -8,6 +8,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [4.1.0] - Unreleased
 
 - libical:
+  - Fix the first BYHOUR value of an HOURLY rule (BYMINUTE of a MINUTELY rule, BYSECOND of a
+    SECONDLY rule) after a DTSTART that matches none of the values is no longer skipped:
+    `FREQ=HOURLY;BYHOUR=3` with DTSTART 20040311T000000 started at 20040312T030000 instead of
+    20040311T030000.
   - Install all time zone files listed in `zones.tab` when using bundled time zone data.
     Previously, zones such as `Etc/UTC` and `US/Eastern` were listed but could not be loaded.
 
