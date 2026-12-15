@@ -17,6 +17,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - libical, libicalss:
   - C++ bindings now throw strings rather than int exceptions.
+  - `icalcomponent_string_to_kind()` now matches component names exactly instead of by prefix.
+    Previously the parser read an unknown component such as `BEGIN:VEVENTS` as a VEVENT and an
+    embedded `BEGIN:VCARD` as a VCAR, and `X-LIC-MIME-PART`, `X-LIC-UNKNOWN` and `XROOT` as X
+    components. Such unknown names are now handled like any other unknown component (an error
+    with the default unknown-token handling).
+
+- libicalvcard:
+  - `vcardcomponent_string_to_kind()` now matches component names exactly instead of by prefix.
 
 - libical, libicalvcard:
   - Add independent runtime limits for vCard text lists, calendar component nesting and

@@ -6541,6 +6541,61 @@ static void test_string_to_kind(void)
            (int)icalproperty_string_to_kind("VOTER"), ICAL_VOTER_PROPERTY);
     int_is("ICAL_NO_PROPERTY is empty string",
            (int)icalproperty_string_to_kind(""), ICAL_NO_PROPERTY);
+
+    /* A component name must match completely, not only by its prefix */
+    int_is("ICAL_VEVENT_COMPONENT is vevent",
+           (int)icalcomponent_string_to_kind("vevent"), ICAL_VEVENT_COMPONENT);
+    int_is("VEVENTS is not ICAL_VEVENT_COMPONENT",
+           (int)icalcomponent_string_to_kind("VEVENTS"), ICAL_IANA_COMPONENT);
+    int_is("VCARD is not ICAL_VCAR_COMPONENT",
+           (int)icalcomponent_string_to_kind("VCARD"), ICAL_IANA_COMPONENT);
+    int_is("ICAL_XLICMIMEPART_COMPONENT is X-LIC-MIME-PART",
+           (int)icalcomponent_string_to_kind("X-LIC-MIME-PART"), ICAL_XLICMIMEPART_COMPONENT);
+    int_is("X-FOO is ICAL_X_COMPONENT",
+           (int)icalcomponent_string_to_kind("X-FOO"), ICAL_X_COMPONENT);
+}
+
+static void test_parse_iana_component_with_known_prefix(void)
+{
+    const char *str =
+        "BEGIN:VCALENDAR\r\n"
+        "BEGIN:VCARD\r\n"
+        "FN:John Doe\r\n"
+        "END:VCARD\r\n"
+        "BEGIN:VEVENTS\r\n"
+        "UID:1\r\n"
+        "END:VEVENTS\r\n"
+        "END:VCALENDAR\r\n";
+    icalcomponent *comp, *c;
+
+    ical_set_unknown_token_handling_setting(ICAL_ASSUME_IANA_TOKEN);
+
+    comp = icalparser_parse_string(str);
+    ok("parsed component", (comp != NULL));
+    assert(comp != NULL);
+
+    ok("no VCAR component",
+       (icalcomponent_get_first_component(comp, ICAL_VCAR_COMPONENT) == NULL));
+    ok("no VEVENT component",
+       (icalcomponent_get_first_component(comp, ICAL_VEVENT_COMPONENT) == NULL));
+
+    c = icalcomponent_get_first_component(comp, ICAL_ANY_COMPONENT);
+    ok("first component is an IANA component",
+       (c != NULL && icalcomponent_isa(c) == ICAL_IANA_COMPONENT));
+    if (c != NULL && icalcomponent_isa(c) == ICAL_IANA_COMPONENT) {
+        str_is("first IANA component is VCARD", icalcomponent_get_iana_name(c), "VCARD");
+    }
+    c = icalcomponent_get_next_component(comp, ICAL_ANY_COMPONENT);
+    ok("second component is an IANA component",
+       (c != NULL && icalcomponent_isa(c) == ICAL_IANA_COMPONENT));
+    if (c != NULL && icalcomponent_isa(c) == ICAL_IANA_COMPONENT) {
+        str_is("second IANA component is VEVENTS", icalcomponent_get_iana_name(c), "VEVENTS");
+    }
+
+    str_is("serializes to string", icalcomponent_as_ical_string(comp), str);
+
+    icalcomponent_free(comp);
+    ical_set_unknown_token_handling_setting(ICAL_TREAT_AS_ERROR);
 }
 
 static void test_set_date_datetime_value(void)
@@ -9875,6 +9930,7 @@ int main(int argc, const char *argv[])
     test_run("Test RECURRENCE-ID TZID", test_recur_tzid, do_test, do_header);
     test_run("Test kind_to_string", test_kind_to_string, do_test, do_header);
     test_run("Test string_to_kind", test_string_to_kind, do_test, do_header);
+    test_run("Test parse IANA component with a known prefix", test_parse_iana_component_with_known_prefix, do_test, do_header);
     test_run("Test set DATE/DATE-TIME VALUE", test_set_date_datetime_value, do_test, do_header);
     test_run("Test timezone from builtin", test_timezone_from_builtin, do_test, do_header);
     test_run("Test explicit local times in forward gaps", test_timezone_forward_gap, do_test, do_header);

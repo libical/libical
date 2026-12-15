@@ -613,7 +613,7 @@ vcardcomponent_kind vcardcomponent_string_to_kind(const char *string)
     }
 
     for (i = 0; component_map[i].kind != VCARD_NO_COMPONENT; i++) {
-        if (strncasecmp(string, component_map[i].name, strlen(component_map[i].name)) == 0) {
+        if (strcasecmp(string, component_map[i].name) == 0) {
             return component_map[i].kind;
         }
     }

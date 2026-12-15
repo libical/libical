@@ -502,6 +502,15 @@ static void test_parse_multi(void)
     vcardcomponent_free(xroot);
 }
 
+static void test_string_to_kind(void)
+{
+    assert(VCARD_VCARD_COMPONENT == vcardcomponent_string_to_kind("vcard"));
+    assert(VCARD_XROOT_COMPONENT == vcardcomponent_string_to_kind("XROOT"));
+    /* A component name must match completely, not only by its prefix */
+    assert(VCARD_NO_COMPONENT == vcardcomponent_string_to_kind("VCARDS"));
+    assert(VCARD_NO_COMPONENT == vcardcomponent_string_to_kind("XROOTS"));
+}
+
 static void test_clone_textlist(void)
 {
     const char *str =
@@ -761,6 +770,7 @@ int main(int argc, const char **argv)
     test_ignore_backslash_at_eol();
     test_parse_no_nested();
     test_parse_multi();
+    test_string_to_kind();
     test_clone_structured_param();
     test_clone_textlist();
     test_independent_text_list_limit();

@@ -1661,9 +1661,9 @@ static void ssyacc_add_where(struct icalgauge_impl *impl, char *str1,
     /* Is there a period in str1 ? If so, the string specified both a */
     /* component and a property                                       */
     if ((c = strrchr(str1, '.')) != 0) {
+        *c = '\0';
         where->comp = icalcomponent_string_to_kind(str1);
         propstr = c + 1;
-        *c = '\0';
     } else {
         where->comp = ICAL_NO_COMPONENT;
         propstr = str1;
@@ -1710,9 +1710,9 @@ static void ssyacc_add_select(struct icalgauge_impl *impl, char *str1)
     /* Is there a period in str1 ? If so, the string specified both a */
     /* component and a property */
     if ((c = strrchr(str1, '.')) != 0) {
+        *c = '\0';
         where->comp = icalcomponent_string_to_kind(str1);
         propstr = c + 1;
-        *c = '\0';
     } else {
         where->comp = ICAL_NO_COMPONENT;
         propstr = str1;
