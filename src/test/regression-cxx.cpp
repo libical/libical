@@ -181,10 +181,6 @@ void test_cxx(void)
     ok("Reject update from a different kind", !updated.update(todo, false));
     ok("Reject addition from a different kind", !added.add(todo));
 
-// FIXME: causes an uncaught exception runtime error on Mac. (!1132)
-// libc++abi: terminating due to uncaught exception of type std::runtime_error: BADARG: Bad argument to function character
-// but seems ok on Mac if built with sanitizers?
-#if !defined(__APPLE__) //krazy:exclude=cpp
     int caughtException = 0;
     try {
         icalerrno = ICAL_NO_ERROR;
@@ -196,5 +192,4 @@ void test_cxx(void)
         }
     }
     int_is("Testing exception handling", caughtException, 1);
-#endif
 }
