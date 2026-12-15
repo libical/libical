@@ -25,6 +25,7 @@ extern "C" {
 }
 
 #include <cstdlib>
+#include <memory>
 #include <string>
 
 VComponent::VComponent()
@@ -573,31 +574,27 @@ bool VComponent::update(VComponent &fromC, bool removeMissing)
     }
 
     /* property first */
-    ICalPropertyTmpPtr prop;
-    for (prop = fromC.get_first_property(ICAL_ANY_PROPERTY); prop != NULL;
-         prop = fromC.get_next_property(ICAL_ANY_PROPERTY)) {
-        ICalPropertyTmpPtr thisProp;
-        thisProp = this->get_first_property(prop->isa());
-        if (thisProp == NULL) {
-            thisProp = new ICalProperty(prop->isa());
-            this->add_property(thisProp);
+    for (std::unique_ptr<ICalProperty> prop(fromC.get_first_property(ICAL_ANY_PROPERTY)); prop;
+         prop.reset(fromC.get_next_property(ICAL_ANY_PROPERTY))) {
+        std::unique_ptr<ICalProperty> thisProp(get_first_property(prop->isa()));
+        if (!thisProp) {
+            thisProp.reset(new ICalProperty(prop->isa()));
+            add_property(thisProp.get());
         }
-        const ICalValue *tempValue = prop->get_value();
-        const ICalValue *value = new ICalValue(*tempValue); // clone the value
-        thisProp->set_value(*value);
-        delete tempValue;
-        delete value;
+        std::unique_ptr<ICalValue> sourceValue(prop->get_value());
+        const ICalValue value(*sourceValue);
+        // Drop the wrapper before set_value replaces a potentially shared value.
+        sourceValue.reset();
+        thisProp->set_value(value);
     }
 
     /* recursively updating sub-components */
-    VComponentTmpPtr comp;
-    for (comp = fromC.get_first_component(ICAL_ANY_COMPONENT); comp != NULL;
-         comp = fromC.get_next_component(ICAL_ANY_COMPONENT)) {
-        VComponentTmpPtr thisComp;
-        thisComp = this->get_first_component(comp->isa());
-        if (thisComp == NULL) {
-            thisComp = new VComponent(comp->isa());
-            this->add_component(thisComp);
+    for (std::unique_ptr<VComponent> comp(fromC.get_first_component(ICAL_ANY_COMPONENT)); comp;
+         comp.reset(fromC.get_next_component(ICAL_ANY_COMPONENT))) {
+        std::unique_ptr<VComponent> thisComp(get_first_component(comp->isa()));
+        if (!thisComp) {
+            thisComp.reset(new VComponent(comp->isa()));
+            add_component(thisComp.get());
         }
         const bool err = thisComp->update(*comp, removeMissing);
         if (!err) {
@@ -616,22 +613,17 @@ bool VComponent::add(VComponent &fromC)
     }
 
     /* properties first */
-    ICalPropertyTmpPtr prop;
-    for (prop = fromC.get_first_property(ICAL_ANY_PROPERTY); prop != NULL;
-         prop = fromC.get_next_property(ICAL_ANY_PROPERTY)) {
-        /* clone another property */
-        ICalProperty *p = new ICalProperty(*prop);
-        add_property(p);
-        delete p;
+    for (std::unique_ptr<ICalProperty> prop(fromC.get_first_property(ICAL_ANY_PROPERTY)); prop;
+         prop.reset(fromC.get_next_property(ICAL_ANY_PROPERTY))) {
+        ICalProperty copy(*prop);
+        add_property(&copy);
     }
 
     /* sub-components next */
-    VComponentTmpPtr comp;
-    for (comp = fromC.get_first_component(ICAL_ANY_COMPONENT); comp != NULL;
-         comp = fromC.get_next_component(ICAL_ANY_COMPONENT)) {
-        VComponent *c = new VComponent(comp->isa());
-        add_component(c);
-        delete c;
+    for (std::unique_ptr<VComponent> comp(fromC.get_first_component(ICAL_ANY_COMPONENT)); comp;
+         comp.reset(fromC.get_next_component(ICAL_ANY_COMPONENT))) {
+        VComponent child(comp->isa());
+        add_component(&child);
     }
 
     return true;
