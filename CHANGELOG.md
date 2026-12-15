@@ -18,6 +18,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - libical, libicalss:
   - C++ bindings now throw strings rather than int exceptions.
 
+- libicalss:
+  - Fix a NULL pointer dereference in `icalgauge_new_from_sql()` when the WHERE keyword is not
+    followed by a condition (e.g. `SELECT * FROM VEVENT WHERE`).
+
 - libical, libicalvcard:
   - Add independent runtime limits for vCard text lists, calendar component nesting and
     multi-valued parameters through `icallimit_get()` and `icallimit_set()`, preserving
