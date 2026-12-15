@@ -14,7 +14,7 @@ jobs:
           - Debug
     runs-on: windows-2022
     steps:
-      - uses: actions/checkout@v2
+      - uses: actions/checkout@v7
       - uses: ilammy/msvc-dev-cmd@v1
         with:
           vsversion: 2022
@@ -47,7 +47,7 @@ jobs:
       CC: clang
       CXX: clang++
     steps:
-      - uses: actions/checkout@v2
+      - uses: actions/checkout@v7
       - name: Install dependencies
         run: |
           sudo apt update
@@ -68,7 +68,7 @@ jobs:
           - Debug
     runs-on: ubuntu-22.04
     steps:
-      - uses: actions/checkout@v2
+      - uses: actions/checkout@v7
       - name: Install dependencies
         run: |
           sudo apt update
@@ -87,20 +87,15 @@ jobs:
       matrix:
         configuration:
           - Debug
-    runs-on: macos-15
-    env:
-      XML_CATALOG_FILES: /usr/local/etc/xml/catalog
+    runs-on: xcode-27
     steps:
-      - uses: actions/checkout@v2
+      - uses: actions/checkout@v7
       - name: Install dependencies
         run: brew install pkg-config ninja glib libxml2 icu4c berkeley-db
       - name: Configure project
         run: |
-          export PKG_CONFIG_PATH=/opt/homebrew/opt/libxml2/lib/pkgconfig:/opt/homebrew/opt/lib/pkgconfig
-          export ICU_ROOT=/opt/homebrew/opt/icu4c
-          export BerkeleyDB_ROOT_DIR=/opt/homebrew/opt/berkeley-db
           mkdir build
-          cmake -B build -Wuninitialized -Wunused_cli -Wauthor -Winstall_absolute_destination -Wdeprecated -G Ninja -DLIBICAL_DEVMODE_MEMORY_CONSISTENCY=False -DCMAKE_BUILD_TYPE=${{ matrix.configuration }} -DLIBICAL_DEVMODE=True -DLIBICAL_GLIB_BUILD_DOCS=False -DLIBICAL_GLIB=True -DLIBICAL_GOBJECT_INTROSPECTION=False -DLIBICAL_GLIB_VAPI=False -DLIBICAL_BUILD_TESTING_BIGFUZZ=True -DLIBICAL_BUILD_TESTING_LONGRUNNING=True -DLIBICAL_BUILD_VZIC=True
+          cmake -B build "-DCMAKE_PREFIX_PATH=$(brew --prefix icu4c);$(brew --prefix libxml2)" -Wuninitialized -Wunused_cli -Wauthor -Winstall_absolute_destination -Wdeprecated -G Ninja -DLIBICAL_DEVMODE_MEMORY_CONSISTENCY=False -DCMAKE_BUILD_TYPE=${{ matrix.configuration }} -DLIBICAL_DEVMODE=True -DLIBICAL_GLIB_BUILD_DOCS=False -DLIBICAL_GLIB=True -DLIBICAL_GOBJECT_INTROSPECTION=False -DLIBICAL_GLIB_VAPI=False -DLIBICAL_BUILD_TESTING_BIGFUZZ=True -DLIBICAL_BUILD_TESTING_LONGRUNNING=True -DLIBICAL_BUILD_VZIC=True
       - name: Build project
         run: cmake --build build
       - name: Test project
@@ -111,21 +106,16 @@ jobs:
       matrix:
         configuration:
           - Debug
-    runs-on: macos-15-intel
-    env:
-      XML_CATALOG_FILES: /usr/local/etc/xml/catalog
+    runs-on: xcode-27
     steps:
-      - uses: actions/checkout@v2
+      - uses: actions/checkout@v7
       - name: Install dependencies
         run: brew install pkg-config ninja glib libxml2 icu4c berkeley-db
       - name: Configure project
         run: |
-          export PKG_CONFIG_PATH=/opt/homebrew/opt/libxml2/lib/pkgconfig:/opt/homebrew/opt/lib/pkgconfig
-          export ICU_ROOT=/opt/homebrew/opt/icu4c
-          export BerkeleyDB_ROOT_DIR=/opt/homebrew/opt/berkeley-db
           mkdir build
           #no MSAN available with apple clang
-          cmake -B build -Wuninitialized -Wunused_cli -Wauthor -Winstall_absolute_destination -Wdeprecated -G Ninja -DLIBICAL_DEVMODE_MEMORY_CONSISTENCY=True -DCMAKE_BUILD_TYPE=${{ matrix.configuration }} -DLIBICAL_DEVMODE=True -DLIBICAL_DEVMODE_UNDEFINED_SANITIZER=True -DLIBICAL_GLIB_BUILD_DOCS=False -DLIBICAL_GLIB=False -DLIBICAL_GOBJECT_INTROSPECTION=False -DLIBICAL_GLIB_VAPI=False -DLIBICAL_BUILD_TESTING_BIGFUZZ=True -DLIBICAL_BUILD_VZIC=True
+          cmake -B build "-DCMAKE_PREFIX_PATH=$(brew --prefix icu4c);$(brew --prefix libxml2)" -Wuninitialized -Wunused_cli -Wauthor -Winstall_absolute_destination -Wdeprecated -G Ninja -DLIBICAL_DEVMODE_MEMORY_CONSISTENCY=True -DCMAKE_BUILD_TYPE=${{ matrix.configuration }} -DLIBICAL_DEVMODE=True -DLIBICAL_DEVMODE_UNDEFINED_SANITIZER=True -DLIBICAL_GLIB_BUILD_DOCS=False -DLIBICAL_GLIB=False -DLIBICAL_GOBJECT_INTROSPECTION=False -DLIBICAL_GLIB_VAPI=False -DLIBICAL_BUILD_TESTING_BIGFUZZ=True -DLIBICAL_BUILD_VZIC=True
       - name: Build project
         run: cmake --build build
       - name: Test project
