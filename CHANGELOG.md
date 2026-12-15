@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [4.1.0] - Unreleased
 
+- libical:
+  - Install all time zone files listed in `zones.tab` when using bundled time zone data.
+    Previously, zones such as `Etc/UTC` and `US/Eastern` were listed but could not be loaded.
+
 - libical, libicalss:
   - C++ bindings now throw strings rather than int exceptions.
 
