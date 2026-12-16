@@ -2631,7 +2631,13 @@ static int next_unit(icalrecur_iterator *impl,
         /* Frequency must be hours, minutes or seconds */
         icalrecurrence_iterator_by_data *bydata = &impl->bydata[by_unit];
         if (this_frequency) {
-            bydata->index++;
+            /* Step past the current BY* value only if the last time is at it:
+               a start time that matches none of the values must not skip the
+               first one */
+            if (bydata->index < bydata->by.size &&
+                bydata->by.data[bydata->index] == get_unit(impl)) {
+                bydata->index++;
+            }
             /* Take the frequency into account and treat the byrule data as limiting */
             size_t stalledCnt = 0;
             while ((impl->last.year < MAX_TIME_T_YEAR) && (stalledCnt++ < max_recurrence_time_count)) {

@@ -11,6 +11,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - `icalrecur_iterator_prev()` no longer loops forever when a BYSECOND, BYMINUTE or BYHOUR
     value never lines up with the INTERVAL (e.g. `FREQ=SECONDLY;INTERVAL=30;BYSECOND=6`);
     the search is bounded like `icalrecur_iterator_next()`.
+  - Fix the first BYHOUR value of an HOURLY rule (BYMINUTE of a MINUTELY rule, BYSECOND of a
+    SECONDLY rule) after a DTSTART that matches none of the values is no longer skipped:
+    `FREQ=HOURLY;BYHOUR=3` with DTSTART 20040311T000000 started at 20040312T030000 instead of
+    20040311T030000.
   - `icalrecur_iterator_next()` returns a null time when it gives up searching for the next
     occurrence (time standing still or `ICAL_LIMIT_RECURRENCE_SEARCH` reached), instead of a
     time that doesn't match the rule (e.g. `FREQ=DAILY;BYMONTH=2;BYMONTHDAY=30` returned dates
