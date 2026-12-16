@@ -63,8 +63,8 @@ static void *thread_func(void *user_data)
     return NULL;
 }
 
-/* The system tzdata has these zones, but zone.tab does not list them.
-   Thus icaltimezone_get_builtin_timezone() appends them to the table. */
+/* The zone.tab of the system does not list these zones. Thus icaltimezone_get_builtin_timezone()
+   appends them to the table. The zones.tab of the builtin tzdata lists them. */
 static const char *unlisted_locations[] = {
     "Etc/GMT+1", "Etc/GMT+2", "Etc/GMT+3", "Etc/GMT+4", "Etc/GMT+5", "Etc/GMT+6",
     "Etc/GMT+7", "Etc/GMT+8", "Etc/GMT+9", "Etc/GMT+10", "Etc/GMT+11", "Etc/GMT+12",
@@ -102,12 +102,33 @@ static void *append_func(void *user_data)
 
 /* icaltimezone_get_builtin_timezone() appends unlisted zones to the table.
    Each search must find the correct zone. The table must not get a zone two times. */
+static size_t count_in_table(icalarray *zones, const char *location)
+{
+    size_t ii, count = 0;
+
+    for (ii = 0; ii < zones->num_elements; ii++) {
+        const char *zone_location = icaltimezone_get_location(icalarray_element_at(zones, ii));
+
+        if (zone_location && strcmp(zone_location, location) == 0) {
+            count++;
+        }
+    }
+
+    return count;
+}
+
 static void test_append_while_lookup_threadsafety(void)
 {
     pthread_t thread[N_APPENDERS];
     icalarray *zones = icaltimezone_get_builtin_timezones();
-    size_t num_zones = zones->num_elements, num_found = 0;
+    size_t num_zones = zones->num_elements, num_new = 0;
+    int listed[N_UNLISTED];
     uintptr_t ii;
+
+    /* Do not count the locations that are in the table before the test. */
+    for (ii = 0; ii < N_UNLISTED; ii++) {
+        listed[ii] = count_in_table(zones, unlisted_locations[ii]) > 0;
+    }
 
     for (ii = 0; ii < N_APPENDERS; ii++) {
         pthread_create(&thread[ii], NULL, append_func, (void *)ii);
@@ -116,16 +137,16 @@ static void test_append_while_lookup_threadsafety(void)
         pthread_join(thread[ii], NULL);
     }
 
-    /* Each location that the threads found must be in the table one time only. */
+    /* Each new location that the threads found must be in the table one time only. */
     for (ii = 0; ii < N_UNLISTED; ii++) {
-        if (icaltimezone_get_builtin_timezone(unlisted_locations[ii])) {
-            num_found++;
+        if (!listed[ii] && icaltimezone_get_builtin_timezone(unlisted_locations[ii])) {
+            num_new++;
         }
     }
 
-    if (append_failures != 0 || zones->num_elements != num_zones + num_found) {
-        fprintf(stderr, "%d lookups returned another zone, the table grew by %lu zones for %lu locations\n",
-                append_failures, (unsigned long)(zones->num_elements - num_zones), (unsigned long)num_found);
+    if (append_failures != 0 || zones->num_elements != num_zones + num_new) {
+        fprintf(stderr, "%d lookups returned another zone, the table grew by %lu zones for %lu new locations\n",
+                append_failures, (unsigned long)(zones->num_elements - num_zones), (unsigned long)num_new);
         exit(1);
     }
 }
