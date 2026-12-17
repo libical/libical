@@ -5962,7 +5962,7 @@ static void test_vcal_utf8_long_value(void)
     {
         VALUE_LEN = 1000
     };
-    char *card = malloc(VALUE_LEN + 64);
+    char *card = calloc(1, VALUE_LEN + 64);
     ok("Allocating long vCal test card", (card != NULL));
     if (!card) {
         return;
