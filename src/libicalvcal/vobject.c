@@ -1395,10 +1395,12 @@ wchar_t* fakeUnicode(const char *ps, size_t *bytes)
         iconv_close(conv);
         return (wchar_t *)0;
     }
-    /* Initial allocation size as per above. */
-    out_size = out_rem = zs * sizeof(wchar_t);
+    /* Initial allocation size as per above. The remaining size passed
+       to iconv() must not exceed the allocated size. */
+    out_size = zs * sizeof(wchar_t);
     if (out_size >= 1024 - sizeof(wchar_t))
         out_size /= 3;
+    out_rem = out_size;
     out_block = malloc(out_size + sizeof(wchar_t));
     if (!out_block) {
         iconv_close(conv);
@@ -1421,18 +1423,26 @@ wchar_t* fakeUnicode(const char *ps, size_t *bytes)
         }
         if (errno != E2BIG)
             break;
-        out_rem  += out_size;
-        out_size *= 2;
-        char *new_block = malloc(out_size + sizeof(wchar_t));
+        size_t used = (size_t)(out_iter - out_block);
+        size_t new_size = out_size * 2;
+        if (new_size <= out_size) {
+            free(out_block);
+            iconv_close(conv);
+            return (wchar_t *)0;
+        }
+        char *new_block = malloc(new_size + sizeof(wchar_t));
         if (!new_block) {
             free(out_block);
             iconv_close(conv);
             return (wchar_t *)0;
         }
-        out_iter = new_block + (out_iter - out_block);
+        memcpy(new_block, out_block, used);
+        memset(new_block + used, '\0', new_size - used + sizeof(wchar_t));
         free(out_block);
         out_block = new_block;
-        memset(out_block, '\0', out_size + sizeof(wchar_t));
+        out_iter = out_block + used;
+        out_rem += new_size - out_size;
+        out_size = new_size;
     }
     iconv_close(conv);
 
