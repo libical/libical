@@ -78,6 +78,7 @@ static const char *unlisted_locations[] = {
 static pthread_mutex_t append_mutex = PTHREAD_MUTEX_INITIALIZER;
 static int append_failures = 0;
 
+/* cppcheck-suppress constParameterCallback */
 static void *append_func(void *user_data)
 {
     size_t offset = (size_t)(uintptr_t)user_data;
