@@ -114,6 +114,7 @@ vcardcomponent *vcardcomponent_clone(const vcardcomponent *old)
 {
     vcardcomponent *clone;
     const vcardproperty *p;
+    const vcardcomponent *c;
     icalpvl_elem itr;
 
     icalerror_check_arg_rz((old != 0), "component");
@@ -127,6 +128,11 @@ vcardcomponent *vcardcomponent_clone(const vcardcomponent *old)
     for (itr = icalpvl_head(old->properties); itr != 0; itr = icalpvl_next(itr)) {
         p = (vcardproperty *)icalpvl_data(itr);
         vcardcomponent_add_property(clone, vcardproperty_clone(p));
+    }
+
+    for (itr = icalpvl_head(old->components); itr != 0; itr = icalpvl_next(itr)) {
+        c = (vcardcomponent *)icalpvl_data(itr);
+        vcardcomponent_add_component(clone, vcardcomponent_clone(c));
     }
 
     return clone;
