@@ -158,10 +158,29 @@ void test_cxx(void)
     delete vAgenda;
     delete cal;
 
-// FIXME: causes an uncaught exception runtime error on Mac. (!1132)
-// libc++abi: terminating due to uncaught exception of type std::runtime_error: BADARG: Bad argument to function character
-// but seems ok on Mac if built with sanitizers?
-#if !defined(__APPLE__) //krazy:exclude=cpp
+    VEvent updated;
+    VEvent added;
+    updated.set_summary("Original");
+    {
+        VEvent source;
+        source.set_summary("Meeting");
+        source.set_location("Office");
+        VAlarm alarm;
+        source.add_component(&alarm);
+
+        ok("Update an event", updated.update(source, false));
+        ok("Add event contents", added.add(source));
+        source.set_summary("Changed");
+    }
+    str_is("Update replaces the summary", updated.get_summary().c_str(), "Meeting");
+    str_is("Update copies a new property", updated.get_location().c_str(), "Office");
+    str_is("Add copies the summary", added.get_summary().c_str(), "Meeting");
+    int_is("Update adds an alarm", updated.count_components(ICAL_VALARM_COMPONENT), 1);
+    int_is("Add copies the alarm kind", added.count_components(ICAL_VALARM_COMPONENT), 1);
+    VToDo todo;
+    ok("Reject update from a different kind", !updated.update(todo, false));
+    ok("Reject addition from a different kind", !added.add(todo));
+
     int caughtException = 0;
     try {
         icalerrno = ICAL_NO_ERROR;
@@ -173,5 +192,4 @@ void test_cxx(void)
         }
     }
     int_is("Testing exception handling", caughtException, 1);
-#endif
 }
