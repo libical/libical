@@ -10,10 +10,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - libical:
   - Include installed `Etc/*` time zones and their aliases in `icaltimezone_get_builtin_timezones()`
     when using system time zone data, even if they are missing from `zone.tab`.
-  - Fix the first BYHOUR value of an HOURLY rule (BYMINUTE of a MINUTELY rule, BYSECOND of a
-    SECONDLY rule) after a DTSTART that matches none of the values is no longer skipped:
-    `FREQ=HOURLY;BYHOUR=3` with DTSTART 20040311T000000 started at 20040312T030000 instead of
-    20040311T030000.
   - Install all time zone files listed in `zones.tab` when using bundled time zone data.
     Previously, zones such as `Etc/UTC` and `US/Eastern` were listed but could not be loaded.
 
@@ -25,16 +21,28 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
     multi-valued parameters through `icallimit_get()` and `icallimit_set()`, preserving
     the existing defaults and boundary behavior.
 
+- libicalvcal:
+  - Now supports UTF8, as long as the libiconv functions are available. Note that the `iconv()`
+    functions might be provided in the standard C library or externally in an additional library
+    (Windows: for example, by using vcpkg to install libiconv).
+
 ## [4.0.10] - Unreleased
 
 - libical:
   - `icalrecur_iterator_prev()` no longer loops forever when a BYSECOND, BYMINUTE or BYHOUR
     value never lines up with the INTERVAL (e.g. `FREQ=SECONDLY;INTERVAL=30;BYSECOND=6`);
     the search is bounded like `icalrecur_iterator_next()`.
+  - Fix the first BYHOUR value of an HOURLY rule (BYMINUTE of a MINUTELY rule, BYSECOND of a
+    SECONDLY rule) after a DTSTART that matches none of the values is no longer skipped:
+    `FREQ=HOURLY;BYHOUR=3` with DTSTART 20040311T000000 started at 20040312T030000 instead of
+    20040311T030000.
   - `icalrecur_iterator_next()` returns a null time when it gives up searching for the next
     occurrence (time standing still or `ICAL_LIMIT_RECURRENCE_SEARCH` reached), instead of a
     time that doesn't match the rule (e.g. `FREQ=DAILY;BYMONTH=2;BYMONTHDAY=30` returned dates
     in 2299 and 2573, and `FREQ=HOURLY;INTERVAL=2;BYHOUR=9` returned 2582-01-01 forever).
+  - Fix `icaltimezone_get_builtin_timezone()` from several threads for a zone that zone.tab
+    does not list (e.g. `Etc/GMT+1`). Such a lookup appends to the builtin timezone table, and it
+    did so without the builtin lock: lookups could crash, return another zone, or add a zone twice.
   - Fix a heap-use-after-free when one thread loads a builtin timezone (for example with
     `icaltimezone_get_component()`) while another thread calls `icaltimezone_get_builtin_timezone()`
     or `icaltimezone_get_location()`. Loading no longer frees and replaces the zone's location.
