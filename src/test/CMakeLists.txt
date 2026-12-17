@@ -155,6 +155,11 @@ if(LIBICAL_CXX_BINDINGS)
   list(APPEND regression_SRCS regression-cxx.cpp)
 endif()
 testme(regression "${regression_SRCS}")
+set(test_zoneinfo "${PROJECT_BINARY_DIR}/bin/test-zoneinfo")
+file(WRITE "${test_zoneinfo}/zone.tab" "ZZ\t+0000+00000\tEtc/UTC\n")
+foreach(zone IN ITEMS UTC GMT+12 Zulu)
+  configure_file("${PROJECT_SOURCE_DIR}/test-data/tzif-min" "${test_zoneinfo}/Etc/${zone}" COPYONLY)
+endforeach()
 
 ########### next target ###############
 

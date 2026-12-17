@@ -5904,6 +5904,68 @@ static void test_vcal_encoded_value_eof(void)
     }
 }
 
+#if defined(HAVE_ICONV)
+static char *handle_n(VObject *v)
+{
+    static char msg[160];
+    static char conv[10];
+
+    VObjectIterator tt;
+    memset(msg, '\0', sizeof(msg));
+    strncpy(msg, "N:", sizeof(msg));
+    for (initPropIterator(&tt, v); moreIteration(&tt);) {
+        VObject *vv = nextVObject(&tt);
+        int type = vObjectValueType(vv);
+        if (type == VCVT_USTRINGZ) {
+            const wchar_t *s = vObjectUStringZValue(vv);
+            while (*s != L'\0') {
+                memset(conv, '\0', sizeof(conv));
+                snprintf(conv, sizeof(conv), " U+%04x", (unsigned int)*s++);
+                strncat(msg, conv, sizeof(msg) - strlen(msg) - 1);
+            }
+        }
+    }
+    return msg;
+}
+
+static void test_vcal_utf8(void) // https://github.com/libical/libical/issues/353
+{
+    char msg[128];
+
+    static const char *results[] = {
+        "N: U+0411 U+041d U+0415",
+        "N: U+00e4 U+00f6 U+00fc U+00df",
+        "N: U+00e4 U+00f6 U+00fc U+00df",
+    };
+
+    char utf8string[] =
+        "BEGIN:VCARD\n"
+        "VERSION:3.0\n"
+        "N:\xd0\x91\xd0\x9d;\xd0\x95\n"                           /* some russian */
+        "N;ENCODING=QUOTED-PRINTABLE:=C3=A4=C3=B6;=C3=BC=C3=9F\n" /* some umlauts */
+        "N;ENCODING=QUOTED-PRINTABLE:=c3=a4=c3=b6;=c3=bC=c3=9f\n"
+        "TEL;TYPE=WORK:+7 1\n"
+        "UID:040000008200E00074C5B7101A82E0080000000080C48A8CC733D401000000000000000001000000DE02EE07D0274B29A0031412BD51B565\n"
+        "REV:2018-08-14T12:08:45Z\n"
+        "END:VCARD\n";
+    VObject *vtop = Parse_MIME(utf8string, (unsigned long)strlen(utf8string));
+    ok("Parsing vCal with utf8", (vtop != 0));
+    VObjectIterator t;
+    int count = 0;
+    for (initPropIterator(&t, vtop); moreIteration(&t);) {
+        VObject *v = nextVObject(&t);
+        const char *name = vObjectName(v);
+        if (strcmp(name, VCNameProp) == 0) {
+            snprintf(msg, sizeof(msg), "vcal utf8 test %d", count);
+            str_is(msg, handle_n(v), results[count]);
+            count++;
+        }
+    }
+    fprintf(stderr, "count is %d\n", count);
+    cleanVObject(vtop);
+}
+#endif
+
 static void test_geo_non_ascii(void)
 {
     /* Bytes >= 0x80 must not reach isspace()/isdigit() as negative values */
@@ -6320,6 +6382,40 @@ static void test_zoneinfo_stuff(void)
     putenv(tzdir);
 #endif
     icaltimezone_set_system_zone_directory(NULL);
+}
+
+static void test_system_etc_zones(void)
+{
+    const bool builtin = icaltimezone_get_builtin_tzdata();
+    icaltimezone_free_builtin_timezones();
+    icaltimezone_set_builtin_tzdata(false);
+    icaltimezone_set_system_zone_directory("test-zoneinfo");
+
+    icalarray *zones = icaltimezone_get_builtin_timezones();
+    int utc = 0;
+    int gmt = 0;
+    int zulu = 0;
+    for (size_t i = 0; i < zones->num_elements; i++) {
+        icaltimezone *zone = icalarray_element_at(zones, i);
+        const char *location = icaltimezone_get_location(zone);
+        if (strcmp(location, "Etc/GMT+12") == 0) {
+            gmt++;
+            ok("enumerated Etc zone loads", icaltimezone_get_component(zone) != NULL);
+        } else if (strcmp(location, "Etc/UTC") == 0) {
+            utc++;
+        } else if (strcmp(location, "Etc/Zulu") == 0) {
+            zulu++;
+            ok("enumerated Etc alias loads", icaltimezone_get_component(zone) != NULL);
+        }
+    }
+    int_is("include an installed Etc zone missing from zone.tab", gmt, 1);
+    int_is("do not duplicate an existing Etc zone", utc, 1);
+    int_is("include an installed Etc alias", zulu, 1);
+    ok("omit unavailable zones", zones->num_elements == 3);
+
+    icaltimezone_free_builtin_timezones();
+    icaltimezone_set_system_zone_directory(NULL);
+    icaltimezone_set_builtin_tzdata(builtin);
 }
 
 static void test_tzid_path_traversal(void)
@@ -9719,6 +9815,8 @@ int main(int argc, const char *argv[])
 #if defined(HAVE_GETOPT)
     int c;
 #endif
+    setlocale(LC_ALL, ""); // needed for vcal unicode testing
+
     int do_test = 0;
     int do_header = 0;
     int failed_count = 0;
@@ -9868,6 +9966,9 @@ int main(int argc, const char *argv[])
     test_run("Test line breaks in unescaped values", test_value_line_break_injection, do_test, do_header);
     test_run("Test non-ASCII bytes in GEO values", test_geo_non_ascii, do_test, do_header);
     test_run("Test UTF-8 Handling", test_utf8, do_test, do_header);
+#if defined(HAVE_ICONV)
+    test_run("Test vCal UTF-8 Handling", test_vcal_utf8, do_test, do_header);
+#endif
     test_run("Test icaltime_compare UTC and zone handling", test_icaltime_compare_utc_zone, do_test, do_header);
     test_run("Test exclusion of recurrences as per r961", test_recurrenceexcluded, do_test,
              do_header);
@@ -9881,6 +9982,7 @@ int main(int argc, const char *argv[])
     test_run("Test comma in quoted value of x property", test_comma_in_quoted_value, do_test,
              do_header);
     test_run("Test setting/unsetting zoneinfo dir", test_zoneinfo_stuff, do_test, do_header);
+    test_run("Test system Etc zones", test_system_etc_zones, do_test, do_header);
     test_run("Test TZID path traversal is rejected", test_tzid_path_traversal, do_test, do_header);
     test_run("Test TZID with UTC time", test_tzid_with_utc_time, do_test, do_header);
     test_run("Test RECURRENCE-ID TZID", test_recur_tzid, do_test, do_header);
