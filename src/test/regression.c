@@ -5958,7 +5958,10 @@ static void test_vcal_utf8_long_value(void)
 {
     /* A value of 255 or more ASCII characters takes the reduced initial
        allocation path in fakeUnicode() and must be converted in full. */
-    enum { VALUE_LEN = 1000 };
+    enum
+    {
+        VALUE_LEN = 1000
+    };
     char *card = malloc(VALUE_LEN + 64);
     ok("Allocating long vCal test card", (card != NULL));
     if (!card) {
