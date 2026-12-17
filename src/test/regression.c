@@ -2478,6 +2478,12 @@ static void test_duration(void)
     }
     str_is("PT4424400S", icaldurationtype_as_ical_string(d), "PT4424400S");
 
+    d = icalduration_from_times(icaltime_from_string("20261218"), icaltime_from_string("20261216"));
+    str_is("later DATE minus earlier DATE", icaldurationtype_as_ical_string(d), "P2D");
+
+    d = icalduration_from_times(icaltime_from_string("20261216"), icaltime_from_string("20261218"));
+    str_is("earlier DATE minus later DATE", icaldurationtype_as_ical_string(d), "-P2D");
+
     // overflow durations
     // all of these tests should return 0 and set icalerrno to ICAL_MALFORMEDDATA_ERROR.
     icalerror_set_errors_are_fatal(false);

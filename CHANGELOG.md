@@ -46,6 +46,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - Fix a heap-use-after-free when one thread loads a builtin timezone (for example with
     `icaltimezone_get_component()`) while another thread calls `icaltimezone_get_builtin_timezone()`
     or `icaltimezone_get_location()`. Loading no longer frees and replaces the zone's location.
+  - `icalduration_from_times()` returns a negative duration when both times are DATEs and the
+    first is the earlier one. 20261216 minus 20261218 was `P49708D` instead of `-P2D`.
 
 ## [4.0.9] - 2026-12-07
 
