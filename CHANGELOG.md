@@ -23,6 +23,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
     multi-valued parameters through `icallimit_get()` and `icallimit_set()`, preserving
     the existing defaults and boundary behavior.
 
+- libicalvcal:
+  - Now supports UTF8, as long as the libiconv functions are available. Note that the `iconv()`
+    functions might be provided in the standard C library or externally in an additional library
+    (Windows: for example, by using vcpkg to install libiconv).
+
 ## [4.0.10] - Unreleased
 
 - libical:
@@ -37,6 +42,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
     occurrence (time standing still or `ICAL_LIMIT_RECURRENCE_SEARCH` reached), instead of a
     time that doesn't match the rule (e.g. `FREQ=DAILY;BYMONTH=2;BYMONTHDAY=30` returned dates
     in 2299 and 2573, and `FREQ=HOURLY;INTERVAL=2;BYHOUR=9` returned 2582-01-01 forever).
+  - Fix `icaltimezone_get_builtin_timezone()` from several threads for a zone that zone.tab
+    does not list (e.g. `Etc/GMT+1`). Such a lookup appends to the builtin timezone table, and it
+    did so without the builtin lock: lookups could crash, return another zone, or add a zone twice.
   - Fix a heap-use-after-free when one thread loads a builtin timezone (for example with
     `icaltimezone_get_component()`) while another thread calls `icaltimezone_get_builtin_timezone()`
     or `icaltimezone_get_location()`. Loading no longer frees and replaces the zone's location.
