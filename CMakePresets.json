@@ -118,6 +118,34 @@
             }
         },
         {
+            "name": "ci-ubuntu-msan",
+            "inherits": [
+                "ci",
+                "no-glib"
+            ],
+            "description": "CI: Linux with the memory sanitizer, without ICU",
+            "cacheVariables": {
+                "LIBICAL_DEVMODE_MEMORY_SANITIZER": "True",
+                "CMAKE_DISABLE_FIND_PACKAGE_ICU": "True",
+                "CMAKE_DISABLE_FIND_PACKAGE_BerkeleyDB": "True",
+                "LIBICAL_CXX_BINDINGS": "False",
+                "LIBICAL_BUILD_DOCS": "False"
+            }
+        },
+        {
+            "name": "ci-ubuntu-static",
+            "inherits": [
+                "ci",
+                "no-glib"
+            ],
+            "description": "CI: Linux with static libraries",
+            "cacheVariables": {
+                "LIBICAL_STATIC": "True",
+                "LIBICAL_BUILD_DOCS": "False",
+                "LIBICAL_BUILD_VZIC": "True"
+            }
+        },
+        {
             "name": "ci-macos-sanitizer",
             "inherits": [
                 "ci",
