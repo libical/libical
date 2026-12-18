@@ -736,6 +736,27 @@ static void test_unrepresentable_param_value(void)
     }
 }
 
+static void test_count_properties_altid_scope(void)
+{
+    /* ALTID is scoped to properties of the same name (RFC 6350), so
+       FN;ALTID=1 and N;ALTID=1 are not alternatives of each other,
+       while the two TITLE;ALTID=2 properties are. */
+    const char *str =
+        "BEGIN:VCARD\r\n"
+        "FN;ALTID=1:John Doe\r\n"
+        "N;ALTID=1:Doe;John;;;\r\n"
+        "TITLE;ALTID=2:Manager\r\n"
+        "TITLE;ALTID=2:Director\r\n"
+        "END:VCARD\r\n";
+
+    vcardcomponent *card = vcardparser_parse_string(str);
+    assert(card);
+    assert(vcardcomponent_count_properties(card, VCARD_ANY_PROPERTY, 1) == 3);
+    assert(vcardcomponent_count_properties(card, VCARD_TITLE_PROPERTY, 1) == 1);
+    assert(vcardcomponent_count_properties(card, VCARD_ANY_PROPERTY, 0) == 4);
+    vcardcomponent_free(card);
+}
+
 int main(int argc, const char **argv)
 {
     vcardcomponent *card;
@@ -766,6 +787,7 @@ int main(int argc, const char **argv)
     test_independent_text_list_limit();
     test_non_ascii_ctype();
     test_unrepresentable_param_value();
+    test_count_properties_altid_scope();
 
     vcardcomponent_free(card);
 
