@@ -25,6 +25,7 @@ DFARS 252.227-7013 or 48 CFR 52.227-19, as applicable.
 #if defined(HAVE_ICONV)
 #include <errno.h>
 #include <iconv.h>
+#include <stdint.h>
 #endif
 
 #define NAME_OF(o)                      o->id
