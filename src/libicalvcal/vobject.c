@@ -22,6 +22,12 @@ DFARS 252.227-7013 or 48 CFR 52.227-19, as applicable.
 
 #include "vobject.h"
 
+#if defined(HAVE_ICONV)
+#include <errno.h>
+#include <iconv.h>
+#include <stdint.h>
+#endif
+
 #define NAME_OF(o)                      o->id
 #define VALUE_TYPE(o)                   o->valType
 #define STRINGZ_VALUE_OF(o)             o->val.strs
@@ -1341,6 +1347,140 @@ char* writeMemVObjects(char *s, int *len, VObject *list)
 /*----------------------------------------------------------------------
   APIs to do fake Unicode stuff.
   ----------------------------------------------------------------------*/
+
+#if defined(HAVE_ICONV)
+/*
+ * Convert UTF-8 to wide chars.
+ *
+ * The only place where this spells Unicode is 1.) in "UTF-8", 2.) when it does
+ * the secondary pass to replace \n and \r with U+2028 and 2029, respectively.
+ * That step blindly pretends wchar_t shares the Unicode codepoints (happens to
+ * work for the important contemporary platforms, but otherwise is nonsense).
+ */
+#if defined(__GNUC__) && !defined(__clang__)
+#pragma GCC diagnostic push
+#pragma GCC diagnostic ignored "-Wanalyzer-malloc-leak"
+#endif
+wchar_t* fakeUnicode(const char *ps, size_t *bytes)
+{
+    /*
+     * Assuming the input were all ASCII, then
+     *
+     * 	method1_out_size = zs * sizeof(wchar_t)
+     *
+     * would make sense. But if the input were all 3-byte UTF-8 codepoints,
+     * then that would be a large wasteful allocation, and
+     *
+     * 	method2_out_size = zs * sizeof(wchar_t) / 3
+     *
+     * would be more reasonable, but resuming conversion after the
+     * output buffer fills up drops the rest of long values with the
+     * macOS iconv implementation, so method 1 is always used. The
+     * growth path below is kept only as a safety net.
+     */
+
+    if (!ps) {
+        return (wchar_t *)0;
+    }
+
+    size_t zs = strlen(ps), out_size = 0, out_rem = 0;
+    char *out_block = NULL, *out_iter = NULL;
+    const char *encoding = NULL;
+
+    /* The macOS iconv "wchar_t" encoding depends on the locale and
+     * rejects non-ASCII UTF-8 in the C locale, so name the wide
+     * encoding explicitly. */
+    if (sizeof(wchar_t) == 2) {
+#if defined(HAVE_WORDS_BIGENDIAN)
+        encoding = "UTF-16BE";
+#else
+        encoding = "UTF-16LE";
+#endif
+    } else if (sizeof(wchar_t) == 4) {
+#if defined(HAVE_WORDS_BIGENDIAN)
+        encoding = "UTF-32BE";
+#else
+        encoding = "UTF-32LE";
+#endif
+    } else {
+        encoding = "wchar_t";
+    }
+    iconv_t conv = iconv_open(encoding, "UTF-8");
+
+    if (conv == (iconv_t)-1)
+        return (wchar_t *)0;
+
+    if (zs >= (SIZE_MAX - sizeof(wchar_t)) / sizeof(wchar_t)) {
+        /* Input is larger than anything we want to handle */
+        iconv_close(conv);
+        return (wchar_t *)0;
+    }
+    /* Initial allocation size as per above. The remaining size passed
+       to iconv() must not exceed the allocated size. */
+    out_size = zs * sizeof(wchar_t);
+    out_rem = out_size;
+    out_block = malloc(out_size + sizeof(wchar_t));
+    if (!out_block) {
+        iconv_close(conv);
+        return (wchar_t *)0;
+    }
+    memset(out_block, '\0', out_size + sizeof(wchar_t));
+
+    out_iter = out_block;
+    while (zs > 0) {
+        errno = 0;
+        size_t ret = iconv(conv, (char **)&ps, &zs, &out_iter, &out_rem);
+        if (ret != (size_t)-1)
+            continue;
+        // iconv errored
+        if ((errno == EILSEQ || errno == EINVAL) &&
+            out_rem >= sizeof(wchar_t)) {
+            // start again
+            ++ps;
+            --zs;
+            continue;
+        }
+        if (errno != E2BIG && errno != EILSEQ && errno != EINVAL)
+            break;
+        size_t used = (size_t)(out_iter - out_block);
+        size_t new_size = out_size * 2;
+        if (new_size <= out_size) {
+            free(out_block);
+            iconv_close(conv);
+            return (wchar_t *)0;
+        }
+        char *new_block = malloc(new_size + sizeof(wchar_t));
+        if (!new_block) {
+            free(out_block);
+            iconv_close(conv);
+            return (wchar_t *)0;
+        }
+        memcpy(new_block, out_block, used);
+        memset(new_block + used, '\0', new_size - used + sizeof(wchar_t));
+        free(out_block);
+        out_block = new_block;
+        out_iter = out_block + used;
+        out_rem += new_size - out_size;
+        out_size = new_size;
+    }
+    iconv_close(conv);
+
+    wchar_t *wide = (wchar_t *)out_block, *p = wide;
+    for (; p < (wchar_t *)(out_block + out_size - out_rem); ++p) {
+        if (*p == '\n')
+            *p = 0x2028;
+        else if (*p == '\r')
+            *p = 0x2029;
+    }
+    *p = L'\0';
+    if (bytes != NULL)
+        *bytes = (char *)p - out_block;
+    return wide;
+}
+#if defined(__GNUC__) && !defined(__clang__)
+#pragma GCC diagnostic pop
+#endif
+#else
 wchar_t* fakeUnicode(const char *ps, size_t *bytes)
 {
     wchar_t *r, *pw;
@@ -1369,6 +1509,7 @@ wchar_t* fakeUnicode(const char *ps, size_t *bytes)
 
     return r;
 }
+#endif
 
 int uStrLen(const wchar_t *u)
 {

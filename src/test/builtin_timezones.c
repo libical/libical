@@ -22,6 +22,7 @@
 
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 
 #if ICAL_SYNC_MODE == ICAL_SYNC_MODE_PTHREAD
 
@@ -60,6 +61,95 @@ static void *thread_func(void *user_data)
     */
 
     return NULL;
+}
+
+/* The zone.tab of the system does not list these zones. Thus icaltimezone_get_builtin_timezone()
+   appends them to the table. The zones.tab of the builtin tzdata lists them. */
+static const char *unlisted_locations[] = {
+    "Etc/GMT+1", "Etc/GMT+2", "Etc/GMT+3", "Etc/GMT+4", "Etc/GMT+5", "Etc/GMT+6",
+    "Etc/GMT+7", "Etc/GMT+8", "Etc/GMT+9", "Etc/GMT+10", "Etc/GMT+11", "Etc/GMT+12",
+    "Etc/GMT-1", "Etc/GMT-2", "Etc/GMT-3", "Etc/GMT-4", "Etc/GMT-5", "Etc/GMT-6",
+    "Etc/GMT-7", "Etc/GMT-8", "Etc/GMT-9", "Etc/GMT-10", "Etc/GMT-11", "Etc/GMT-12",
+    "Etc/UTC", "Etc/UCT", "Etc/Zulu", "Etc/Universal", "Etc/Greenwich", "Etc/GMT0",
+    "US/Eastern", "US/Central", "US/Mountain", "US/Pacific", "US/Alaska", "US/Hawaii"};
+#define N_UNLISTED (sizeof(unlisted_locations) / sizeof(unlisted_locations[0]))
+#define N_APPENDERS 8
+
+static pthread_mutex_t append_mutex = PTHREAD_MUTEX_INITIALIZER;
+static int append_failures = 0;
+
+/* cppcheck-suppress constParameterCallback */
+static void *append_func(void *user_data)
+{
+    size_t offset = (size_t)(uintptr_t)user_data;
+    size_t ii;
+
+    /* Each thread starts at a different location.
+       Thus some threads append while other threads read the table. */
+    for (ii = 0; ii < N_UNLISTED; ii++) {
+        const char *location = unlisted_locations[(ii + offset * 5) % N_UNLISTED];
+        const icaltimezone *zone = icaltimezone_get_builtin_timezone(location);
+
+        /* zone is NULL if the system does not have this zone. */
+        if (zone && strcmp(icaltimezone_get_location(zone), location) != 0) {
+            pthread_mutex_lock(&append_mutex);
+            append_failures++;
+            pthread_mutex_unlock(&append_mutex);
+        }
+    }
+
+    return NULL;
+}
+
+/* icaltimezone_get_builtin_timezone() appends unlisted zones to the table.
+   Each search must find the correct zone. The table must not get a zone two times. */
+static size_t count_in_table(icalarray *zones, const char *location)
+{
+    size_t ii, count = 0;
+
+    for (ii = 0; ii < zones->num_elements; ii++) {
+        const char *zone_location = icaltimezone_get_location(icalarray_element_at(zones, ii));
+
+        if (zone_location && strcmp(zone_location, location) == 0) {
+            count++;
+        }
+    }
+
+    return count;
+}
+
+static void test_append_while_lookup_threadsafety(void)
+{
+    pthread_t thread[N_APPENDERS];
+    icalarray *zones = icaltimezone_get_builtin_timezones();
+    size_t num_zones = zones->num_elements, num_new = 0;
+    int listed[N_UNLISTED];
+    uintptr_t ii;
+
+    /* Do not count the locations that are in the table before the test. */
+    for (ii = 0; ii < N_UNLISTED; ii++) {
+        listed[ii] = count_in_table(zones, unlisted_locations[ii]) > 0;
+    }
+
+    for (ii = 0; ii < N_APPENDERS; ii++) {
+        pthread_create(&thread[ii], NULL, append_func, (void *)ii);
+    }
+    for (ii = 0; ii < N_APPENDERS; ii++) {
+        pthread_join(thread[ii], NULL);
+    }
+
+    /* Each new location that the threads found must be in the table one time only. */
+    for (ii = 0; ii < N_UNLISTED; ii++) {
+        if (!listed[ii] && icaltimezone_get_builtin_timezone(unlisted_locations[ii])) {
+            num_new++;
+        }
+    }
+
+    if (append_failures != 0 || zones->num_elements != num_zones + num_new) {
+        fprintf(stderr, "%d lookups returned another zone, the table grew by %lu zones for %lu new locations\n",
+                append_failures, (unsigned long)(zones->num_elements - num_zones), (unsigned long)num_new);
+        exit(1);
+    }
 }
 
 static void test_get_component_threadsafety(void)
@@ -184,6 +274,7 @@ int main(void)
     icaltimezone_set_tzid_prefix("/softwarestudio.org/");
 
 #if ICAL_SYNC_MODE == ICAL_SYNC_MODE_PTHREAD
+    test_append_while_lookup_threadsafety();
     test_load_while_lookup_threadsafety();
     test_get_component_threadsafety();
 #endif
