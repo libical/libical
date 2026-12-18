@@ -19,12 +19,78 @@ jobs:
       - uses: actions/checkout@v7
       - uses: ilammy/msvc-dev-cmd@v1
       - name: Configure project
-        run: |
-          # the vcpkg build is very slow. we keep it here as a comment for future reference
-          # cmake -B build --warn-uninitialized -G Ninja "-DCMAKE_TOOLCHAIN_FILE=%VCPKG_ROOT%\scripts\buildsystems\vcpkg.cmake" -DLIBICAL_DEVMODE_MEMORY_CONSISTENCY=True -DCMAKE_BUILD_TYPE=${{ matrix.configuration }} -DLIBICAL_DEVMODE=True -DLIBICAL_ENABLE_BUILTIN_TZDATA=True -DLIBICAL_BUILD_TESTING_BIGFUZZ=True -DLIBICAL_GLIB=False -DLIBICAL_GOBJECT_INTROSPECTION=False -DLIBICAL_GLIB_VAPI=False -DLIBICAL_GLIB_CHECK_API_FILES=False -DLIBICAL_GLIB_BUILD_DOCS=False -DLIBICAL_BUILD_TESTING_LONGRUNNING=True
-          # the non-vcpkg build is fast
-          cmake --preset ci-windows -B build
+        run: cmake --preset ci-windows -B build
         shell: cmd
+      - name: Build project
+        run: cmake --build build
+        shell: cmd
+      - name: Test project
+        run: ctest --test-dir build
+        shell: cmd
+
+  build-windows-vcpkg:
+    runs-on: windows-2025
+    # a run without cached packages builds ICU and the other dependencies from source
+    timeout-minutes: 60
+    env:
+      VCPKG_BINARY_SOURCES: clear;files,${{ github.workspace }}\vcpkg-cache,readwrite
+    steps:
+      - uses: actions/checkout@v7
+      - name: Read the vcpkg baseline and runner image
+        id: info
+        shell: pwsh
+        run: |
+          $baseline = (Get-Content vcpkg.json | ConvertFrom-Json).'builtin-baseline'
+          "baseline=$baseline" >> $env:GITHUB_OUTPUT
+          "image=$env:ImageOS-$env:ImageVersion" >> $env:GITHUB_OUTPUT
+      - name: Check out vcpkg at the baseline
+        uses: actions/checkout@v7
+        with:
+          repository: microsoft/vcpkg
+          ref: ${{ steps.info.outputs.baseline }}
+          path: vcpkg
+      - name: Bootstrap vcpkg
+        run: vcpkg\bootstrap-vcpkg.bat -disableMetrics
+        shell: cmd
+      # vcpkg rebuilds only the packages whose inputs changed, so a cache from an older
+      # runner image or manifest is still useful
+      - name: Restore vcpkg packages
+        id: restore
+        uses: actions/cache/restore@v6
+        with:
+          path: vcpkg-cache
+          key: vcpkg-x64-windows-${{ steps.info.outputs.image }}-${{ hashFiles('vcpkg.json') }}
+          restore-keys: vcpkg-x64-windows-
+      - uses: ilammy/msvc-dev-cmd@v1
+      - name: Configure project
+        id: configure
+        run: |
+          if not exist vcpkg-cache mkdir vcpkg-cache
+          rem msvc-dev-cmd points VCPKG_ROOT at Visual Studio's own vcpkg
+          set VCPKG_ROOT=%GITHUB_WORKSPACE%\vcpkg
+          cmake --preset ci-windows-vcpkg -B build
+        shell: cmd
+      # keep only the packages this build used, so stale ones don't pile up in the cache
+      - name: Drop unused vcpkg packages
+        if: ${{ steps.configure.outcome == 'success' && steps.restore.outputs.cache-hit != 'true' }}
+        shell: pwsh
+        run: |
+          # vcpkg records installed packages in status, plus updates\* until it merges them
+          $db = @('build\vcpkg_installed\vcpkg\status') + @(Get-ChildItem build\vcpkg_installed\vcpkg\updates -File -ErrorAction SilentlyContinue | ForEach-Object FullName)
+          $used = Select-String -Path $db -Pattern '^Abi: (\w+)' |
+            ForEach-Object { $_.Matches[0].Groups[1].Value }
+          if (-not $used) { Write-Output "No package hashes found; keeping the whole cache"; exit 0 }
+          $unused = Get-ChildItem vcpkg-cache -Recurse -Filter *.zip | Where-Object { $used -notcontains $_.BaseName }
+          Write-Output "Using $($used.Count) packages; dropping $(@($unused).Count) unused"
+          $unused | Remove-Item
+      # save right after vcpkg builds the packages, so a later failure doesn't lose them;
+      # a failed configure may have built only some, and saving those would claim the key
+      - name: Save vcpkg packages
+        if: ${{ steps.configure.outcome == 'success' && steps.restore.outputs.cache-hit != 'true' }}
+        uses: actions/cache/save@v6
+        with:
+          path: vcpkg-cache
+          key: ${{ steps.restore.outputs.cache-primary-key }}
       - name: Build project
         run: cmake --build build
         shell: cmd
