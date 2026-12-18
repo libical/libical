@@ -151,11 +151,12 @@
                 "ci",
                 "no-glib"
             ],
-            "description": "CI: macOS with the undefined behavior sanitizer",
+            "description": "CI: macOS with the undefined behavior sanitizer and builtin timezone data",
             "cacheVariables": {
                 "LIBICAL_DEVMODE_MEMORY_CONSISTENCY": "True",
                 "LIBICAL_DEVMODE_UNDEFINED_SANITIZER": "True",
-                "LIBICAL_BUILD_VZIC": "True"
+                "LIBICAL_BUILD_VZIC": "True",
+                "LIBICAL_ENABLE_BUILTIN_TZDATA": "True"
             }
         },
         {
