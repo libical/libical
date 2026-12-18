@@ -10,6 +10,8 @@ concurrency:
   cancel-in-progress: true
 env:
   COMMON_ARGS:
+  CTEST_OUTPUT_ON_FAILURE: 1
+  CTEST_PARALLEL_LEVEL: 4
 jobs:
   build-windows:
     strategy:
@@ -34,10 +36,7 @@ jobs:
         run: cmake --build build
         shell: cmd
       - name: Test project
-        run: |
-          cd build
-          ctest --test-dir .
-          ctest --rerun-failed --output-on-failure
+        run: ctest --test-dir build
         shell: cmd
 
   build-ubuntu:
@@ -63,7 +62,7 @@ jobs:
       - name: Build project
         run: cmake --build build
       - name: Test project
-        run: cd build && (ctest --test-dir . || ctest --rerun-failed --output-on-failure)
+        run: ctest --test-dir build
 
   build-ubuntu-no-sanitizer:
     strategy:
@@ -84,7 +83,7 @@ jobs:
       - name: Build project
         run: cmake --build build
       - name: Test project
-        run: cd build && (ctest --test-dir . || ctest --rerun-failed --output-on-failure)
+        run: ctest --test-dir build
 
   build-macos:
     strategy:
@@ -104,11 +103,11 @@ jobs:
       - name: Build project
         run: cmake --build build
       - name: Test project
-        run: cd build && (ctest --test-dir . || ctest --rerun-failed --output-on-failure)
+        run: ctest --test-dir build
       # run the no-sanitizer configuration even if the one above failed
       - name: Build and test project (no sanitizer)
         if: ${{ !cancelled() }}
         run: |
           cmake -B build-no-sanitizer "-DCMAKE_PREFIX_PATH=$(brew --prefix icu4c);$(brew --prefix libxml2)" -Wuninitialized -Wunused_cli -Wauthor -Winstall_absolute_destination -Wdeprecated -G Ninja -DLIBICAL_DEVMODE_MEMORY_CONSISTENCY=False -DCMAKE_BUILD_TYPE=${{ matrix.configuration }} -DLIBICAL_DEVMODE=True -DLIBICAL_GLIB_BUILD_DOCS=False -DLIBICAL_GLIB=True -DLIBICAL_GOBJECT_INTROSPECTION=False -DLIBICAL_GLIB_VAPI=False -DLIBICAL_BUILD_TESTING_BIGFUZZ=True -DLIBICAL_BUILD_TESTING_LONGRUNNING=True -DLIBICAL_BUILD_VZIC=True
           cmake --build build-no-sanitizer
-          cd build-no-sanitizer && (ctest --test-dir . || ctest --rerun-failed --output-on-failure)
+          ctest --test-dir build-no-sanitizer
