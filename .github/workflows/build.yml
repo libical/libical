@@ -86,25 +86,6 @@ jobs:
       - name: Test project
         run: cd build && (ctest --test-dir . || ctest --rerun-failed --output-on-failure)
 
-  build-macos-no-sanitizer:
-    strategy:
-      matrix:
-        configuration:
-          - Debug
-    runs-on: xcode-27
-    steps:
-      - uses: actions/checkout@v7
-      - name: Install dependencies
-        run: brew install pkg-config ninja glib libxml2 icu4c berkeley-db
-      - name: Configure project
-        run: |
-          mkdir build
-          cmake -B build "-DCMAKE_PREFIX_PATH=$(brew --prefix icu4c);$(brew --prefix libxml2)" -Wuninitialized -Wunused_cli -Wauthor -Winstall_absolute_destination -Wdeprecated -G Ninja -DLIBICAL_DEVMODE_MEMORY_CONSISTENCY=False -DCMAKE_BUILD_TYPE=${{ matrix.configuration }} -DLIBICAL_DEVMODE=True -DLIBICAL_GLIB_BUILD_DOCS=False -DLIBICAL_GLIB=True -DLIBICAL_GOBJECT_INTROSPECTION=False -DLIBICAL_GLIB_VAPI=False -DLIBICAL_BUILD_TESTING_BIGFUZZ=True -DLIBICAL_BUILD_TESTING_LONGRUNNING=True -DLIBICAL_BUILD_VZIC=True
-      - name: Build project
-        run: cmake --build build
-      - name: Test project
-        run: cd build && (ctest --test-dir . || ctest --rerun-failed --output-on-failure)
-
   build-macos:
     strategy:
       matrix:
@@ -124,3 +105,10 @@ jobs:
         run: cmake --build build
       - name: Test project
         run: cd build && (ctest --test-dir . || ctest --rerun-failed --output-on-failure)
+      # run the no-sanitizer configuration even if the one above failed
+      - name: Build and test project (no sanitizer)
+        if: ${{ !cancelled() }}
+        run: |
+          cmake -B build-no-sanitizer "-DCMAKE_PREFIX_PATH=$(brew --prefix icu4c);$(brew --prefix libxml2)" -Wuninitialized -Wunused_cli -Wauthor -Winstall_absolute_destination -Wdeprecated -G Ninja -DLIBICAL_DEVMODE_MEMORY_CONSISTENCY=False -DCMAKE_BUILD_TYPE=${{ matrix.configuration }} -DLIBICAL_DEVMODE=True -DLIBICAL_GLIB_BUILD_DOCS=False -DLIBICAL_GLIB=True -DLIBICAL_GOBJECT_INTROSPECTION=False -DLIBICAL_GLIB_VAPI=False -DLIBICAL_BUILD_TESTING_BIGFUZZ=True -DLIBICAL_BUILD_TESTING_LONGRUNNING=True -DLIBICAL_BUILD_VZIC=True
+          cmake --build build-no-sanitizer
+          cd build-no-sanitizer && (ctest --test-dir . || ctest --rerun-failed --output-on-failure)
