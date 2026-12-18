@@ -93,6 +93,19 @@
             }
         },
         {
+            "name": "ci-windows-vcpkg",
+            "inherits": "ci-windows",
+            "description": "CI: Windows with MSVC and dependencies from vcpkg, without GLib. vcpkg's iconv CMake wrapper reads uninitialized variables, so that warning is off",
+            "cacheVariables": {
+                "CMAKE_TOOLCHAIN_FILE": "$env{VCPKG_ROOT}/scripts/buildsystems/vcpkg.cmake",
+                "VCPKG_TARGET_TRIPLET": "x64-windows",
+                "VCPKG_MANIFEST_NO_DEFAULT_FEATURES": "ON"
+            },
+            "warnings": {
+                "uninitialized": false
+            }
+        },
+        {
             "name": "ci-ubuntu-sanitizers",
             "inherits": [
                 "ci",

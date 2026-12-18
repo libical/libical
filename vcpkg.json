@@ -1,12 +1,6 @@
 {
     "dependencies": [
-        {
-            "name": "pkgconf",
-            "platform": "windows"
-        },
         "icu",
-        "libxml2",
-        "glib",
         {
             "name": "berkeleydb",
             "platform": "windows"
@@ -16,5 +10,21 @@
             "platform": "windows"
         }
     ],
+    "default-features": [
+        "glib"
+    ],
+    "features": {
+        "glib": {
+            "description": "Dependencies of libical-glib and vzic",
+            "dependencies": [
+                {
+                    "name": "pkgconf",
+                    "platform": "windows"
+                },
+                "libxml2",
+                "glib"
+            ]
+        }
+    },
     "builtin-baseline": "d208d23cd962bdc2a61cc44f3cc64ed671ddc8bd"
 }
