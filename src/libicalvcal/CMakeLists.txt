@@ -14,6 +14,9 @@ set(
   ${PROJECT_SOURCE_DIR}/src/libical
   ${PROJECT_BINARY_DIR}/src/libicalvcal
 )
+if(Iconv_FOUND)
+  list(APPEND include_directories ${Iconv_INCLUDE_DIRS})
+endif()
 
 list(APPEND add_definitions ${LIBICAL_C_DEFINITIONS})
 
@@ -47,7 +50,10 @@ target_sources(icalvcal PRIVATE ${PROJECT_BINARY_DIR}/src/libicalvcal/libical_vc
 target_compile_definitions(icalvcal PRIVATE ${add_definitions})
 target_include_directories(icalvcal PRIVATE ${include_directories})
 
-target_link_libraries(icalvcal ical)
+target_link_libraries(icalvcal PUBLIC ical)
+if(Iconv_FOUND)
+  target_link_libraries(icalvcal PRIVATE ${Iconv_LIBRARIES})
+endif()
 
 if(MSVC)
   set_target_properties(

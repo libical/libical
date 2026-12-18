@@ -16,6 +16,7 @@
 
 #include "vcard.h"
 #include "icallimits.h"
+#include "icalmemory.h"
 
 #include <assert.h>
 #include <stdint.h>
@@ -509,6 +510,30 @@ static void test_string_to_kind(void)
     /* A component name must match completely, not only by its prefix */
     assert(VCARD_NO_COMPONENT == vcardcomponent_string_to_kind("VCARDS"));
     assert(VCARD_NO_COMPONENT == vcardcomponent_string_to_kind("XROOTS"));
+static void test_clone_subcomponents(void)
+{
+    const char *str =
+        "BEGIN:VCARD\r\n"
+        "VERSION:4.0\r\n"
+        "FN:John Doe\r\n"
+        "END:VCARD\r\n"
+        "BEGIN:VCARD\r\n"
+        "VERSION:4.0\r\n"
+        "FN:Jane Doe\r\n"
+        "END:VCARD\r\n";
+
+    vcardcomponent *root = vcardparser_parse_string(str);
+    assert(root);
+    char *want = vcardcomponent_as_vcard_string_r(root);
+
+    vcardcomponent *clone = vcardcomponent_clone(root);
+    vcardcomponent_free(root);
+
+    assert(vcardcomponent_count_components(clone, VCARD_ANY_COMPONENT) == 2);
+    assert_str_equals(want, vcardcomponent_as_vcard_string(clone));
+
+    icalmemory_free_buffer(want);
+    vcardcomponent_free(clone);
 }
 
 static void test_clone_textlist(void)
@@ -745,6 +770,27 @@ static void test_unrepresentable_param_value(void)
     }
 }
 
+static void test_count_properties_altid_scope(void)
+{
+    /* ALTID is scoped to properties of the same name (RFC 6350), so
+       FN;ALTID=1 and N;ALTID=1 are not alternatives of each other,
+       while the two TITLE;ALTID=2 properties are. */
+    const char *str =
+        "BEGIN:VCARD\r\n"
+        "FN;ALTID=1:John Doe\r\n"
+        "N;ALTID=1:Doe;John;;;\r\n"
+        "TITLE;ALTID=2:Manager\r\n"
+        "TITLE;ALTID=2:Director\r\n"
+        "END:VCARD\r\n";
+
+    vcardcomponent *card = vcardparser_parse_string(str);
+    assert(card);
+    assert(vcardcomponent_count_properties(card, VCARD_ANY_PROPERTY, 1) == 3);
+    assert(vcardcomponent_count_properties(card, VCARD_TITLE_PROPERTY, 1) == 1);
+    assert(vcardcomponent_count_properties(card, VCARD_ANY_PROPERTY, 0) == 4);
+    vcardcomponent_free(card);
+}
+
 int main(int argc, const char **argv)
 {
     vcardcomponent *card;
@@ -771,11 +817,13 @@ int main(int argc, const char **argv)
     test_parse_no_nested();
     test_parse_multi();
     test_string_to_kind();
+    test_clone_subcomponents();
     test_clone_structured_param();
     test_clone_textlist();
     test_independent_text_list_limit();
     test_non_ascii_ctype();
     test_unrepresentable_param_value();
+    test_count_properties_altid_scope();
 
     vcardcomponent_free(card);
 

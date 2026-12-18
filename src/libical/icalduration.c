@@ -377,7 +377,8 @@ struct icaldurationtype icalduration_from_times(struct icaltimetype t1, struct i
         icaltime_t t1t = icaltime_as_timet(t1);
         icaltime_t t2t = icaltime_as_timet(t2);
         ret = icaldurationtype_null_duration();
-        ret.days = ((unsigned int)(t1t - t2t)) / (60 * 60 * 24);
+        ret.is_neg = (t1t < t2t);
+        ret.days = (unsigned int)((ret.is_neg ? t2t - t1t : t1t - t2t) / (60 * 60 * 24));
     } else {
         icaltime_t t1t = icaltime_as_timet_with_zone(t1, t1.zone);
         icaltime_t t2t = icaltime_as_timet_with_zone(t2, t2.zone);
