@@ -15,6 +15,7 @@
 #endif
 
 #include "vcard.h"
+#include "icalmemory.h"
 
 #include <assert.h>
 #include <stdio.h>
@@ -522,7 +523,7 @@ static void test_clone_subcomponents(void)
     assert(vcardcomponent_count_components(clone, VCARD_ANY_COMPONENT) == 2);
     assert_str_equals(want, vcardcomponent_as_vcard_string(clone));
 
-    free(want);
+    icalmemory_free_buffer(want);
     vcardcomponent_free(clone);
 }
 
