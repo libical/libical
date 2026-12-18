@@ -169,6 +169,20 @@
                 "LIBICAL_BUILD_TESTING_LONGRUNNING": "True",
                 "LIBICAL_BUILD_VZIC": "True"
             }
+        },
+        {
+            "name": "ci-analysis",
+            "inherits": "dev",
+            "description": "CI: clang-tidy, with GLib, vzic, examples and builtin timezone data",
+            "cacheVariables": {
+                "LIBICAL_ENABLE_BUILTIN_TZDATA": "True",
+                "LIBICAL_GOBJECT_INTROSPECTION": "False",
+                "LIBICAL_GLIB_BUILD_DOCS": "False",
+                "LIBICAL_BUILD_DOCS": "False",
+                "LIBICAL_BUILD_EXAMPLES": "True",
+                "LIBICAL_BUILD_VZIC": "True",
+                "LIBICAL_JAVA_BINDINGS": "False"
+            }
         }
     ],
     "buildPresets": [
