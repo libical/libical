@@ -35,38 +35,40 @@ jobs:
         shell: cmd
 
   build-ubuntu:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - preset: ci-ubuntu-sanitizers
+            cc: clang
+            cxx: clang++
+            packages: libdb-dev libicu-dev
+          - preset: ci-ubuntu-glib
+            cc: gcc
+            cxx: g++
+            packages: libdb-dev libicu-dev xml-core gobject-introspection libgirepository1.0-dev valac gi-docgen
+          - preset: ci-ubuntu-msan
+            cc: clang
+            cxx: clang++
+          - preset: ci-ubuntu-static
+            cc: gcc
+            cxx: g++
+            packages: libdb-dev libicu-dev libglib2.0-dev
+    name: build-ubuntu (${{ matrix.preset }})
     runs-on: ubuntu-26.04
-    timeout-minutes: 20
+    timeout-minutes: 30
     env:
-      #ASAN_OPTIONS: detect_leaks=0 # breaks LEAK_SANITIZE
-      CC: clang
-      CXX: clang++
+      CC: ${{ matrix.cc }}
+      CXX: ${{ matrix.cxx }}
     steps:
       - uses: actions/checkout@v7
       - name: Install dependencies
+        if: ${{ matrix.packages }}
         run: |
           sudo apt update
-          sudo apt-get -y install libdb-dev cmake ninja-build
+          sudo apt-get -y install ${{ matrix.packages }} cmake ninja-build
       - name: Configure project
-        run: |
-          cmake --preset ci-ubuntu-sanitizers -B build
-      - name: Build project
-        run: cmake --build build
-      - name: Test project
-        run: ctest --test-dir build
-
-  build-ubuntu-no-sanitizer:
-    runs-on: ubuntu-26.04
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@v7
-      - name: Install dependencies
-        run: |
-          sudo apt update
-          sudo apt-get -y install xml-core libdb-dev gobject-introspection libgirepository1.0-dev valac gi-docgen cmake ninja-build
-      - name: Configure project
-        run: |
-          cmake --preset ci-ubuntu-glib -B build
+        run: cmake --preset ${{ matrix.preset }} -B build
       - name: Build project
         run: cmake --build build
       - name: Test project
