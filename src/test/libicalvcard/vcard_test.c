@@ -500,6 +500,32 @@ static void test_parse_multi(void)
     vcardcomponent_free(xroot);
 }
 
+static void test_clone_subcomponents(void)
+{
+    const char *str =
+        "BEGIN:VCARD\r\n"
+        "VERSION:4.0\r\n"
+        "FN:John Doe\r\n"
+        "END:VCARD\r\n"
+        "BEGIN:VCARD\r\n"
+        "VERSION:4.0\r\n"
+        "FN:Jane Doe\r\n"
+        "END:VCARD\r\n";
+
+    vcardcomponent *root = vcardparser_parse_string(str);
+    assert(root);
+    char *want = vcardcomponent_as_vcard_string_r(root);
+
+    vcardcomponent *clone = vcardcomponent_clone(root);
+    vcardcomponent_free(root);
+
+    assert(vcardcomponent_count_components(clone, VCARD_ANY_COMPONENT) == 2);
+    assert_str_equals(want, vcardcomponent_as_vcard_string(clone));
+
+    free(want);
+    vcardcomponent_free(clone);
+}
+
 static void test_clone_textlist(void)
 {
     const char *str =
@@ -746,6 +772,7 @@ int main(int argc, const char **argv)
     test_ignore_backslash_at_eol();
     test_parse_no_nested();
     test_parse_multi();
+    test_clone_subcomponents();
     test_clone_structured_param();
     test_clone_textlist();
     test_non_ascii_ctype();
