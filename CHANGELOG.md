@@ -26,6 +26,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
     `icaltimezone_get_component()`) while another thread calls `icaltimezone_get_builtin_timezone()`
     or `icaltimezone_get_location()`. Loading no longer frees and replaces the zone's location.
 
+- libicalss:
+  - Fix a NULL pointer dereference in `icalgauge_new_from_sql()` when the WHERE keyword is not
+    followed by a condition (e.g. `SELECT * FROM VEVENT WHERE`).
+
 ## [4.0.9] - 2026-12-07
 
 - libical:
