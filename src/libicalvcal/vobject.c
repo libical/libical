@@ -1397,6 +1397,7 @@ wchar_t* fakeUnicode(const char *ps, size_t *bytes)
     if (sizeof(wchar_t) == 2) {
         encoding = little_endian ? "UTF-16LE" : "UTF-16BE";
     } else if (sizeof(wchar_t) == 4) {
+        // cppcheck-suppress knownConditionTrueFalse
         encoding = little_endian ? "UTF-32LE" : "UTF-32BE";
     } else {
         encoding = "wchar_t";
