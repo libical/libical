@@ -25,7 +25,6 @@ DFARS 252.227-7013 or 48 CFR 52.227-19, as applicable.
 #if defined(HAVE_ICONV)
 #include <errno.h>
 #include <iconv.h>
-#include <stdint.h>
 #endif
 
 #define NAME_OF(o)                      o->id
@@ -1386,19 +1385,22 @@ wchar_t* fakeUnicode(const char *ps, size_t *bytes)
     size_t zs = strlen(ps), out_size = 0, out_rem = 0;
     char *out_block = NULL, *out_iter = NULL;
     const char *encoding = NULL;
-    uint16_t one = 0;
-    int little_endian = 0;
 
     /* The macOS iconv "wchar_t" encoding depends on the locale and
      * rejects non-ASCII UTF-8 in the C locale, so name the wide
      * encoding explicitly. */
-    one = 1;
-    little_endian = (*(unsigned char *)&one == 1);
     if (sizeof(wchar_t) == 2) {
-        encoding = little_endian ? "UTF-16LE" : "UTF-16BE";
+#if defined(HAVE_WORDS_BIGENDIAN)
+        encoding = "UTF-16BE";
+#else
+        encoding = "UTF-16LE";
+#endif
     } else if (sizeof(wchar_t) == 4) {
-        // cppcheck-suppress knownConditionTrueFalse
-        encoding = little_endian ? "UTF-32LE" : "UTF-32BE";
+#if defined(HAVE_WORDS_BIGENDIAN)
+        encoding = "UTF-32BE";
+#else
+        encoding = "UTF-32LE";
+#endif
     } else {
         encoding = "wchar_t";
     }
