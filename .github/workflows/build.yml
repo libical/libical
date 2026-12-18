@@ -35,7 +35,7 @@ jobs:
         shell: cmd
 
   build-ubuntu:
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 20
     env:
       #ASAN_OPTIONS: detect_leaks=0 # breaks LEAK_SANITIZE
@@ -56,14 +56,14 @@ jobs:
         run: ctest --test-dir build
 
   build-ubuntu-no-sanitizer:
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
       - name: Install dependencies
         run: |
           sudo apt update
-          sudo apt-get -y install python3-pip xml-core libdb-dev gobject-introspection libgirepository1.0-dev valac cmake ninja-build && pip3 install --user gi-docgen
+          sudo apt-get -y install xml-core libdb-dev gobject-introspection libgirepository1.0-dev valac gi-docgen cmake ninja-build
       - name: Configure project
         run: |
           cmake --preset ci-ubuntu-glib -B build
