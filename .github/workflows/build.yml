@@ -13,13 +13,11 @@ env:
   CTEST_PARALLEL_LEVEL: 4
 jobs:
   build-windows:
-    runs-on: windows-2022
+    runs-on: windows-2025
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
       - uses: ilammy/msvc-dev-cmd@v1
-        with:
-          vsversion: 2022
       - name: Configure project
         run: |
           # the vcpkg build is very slow. we keep it here as a comment for future reference
