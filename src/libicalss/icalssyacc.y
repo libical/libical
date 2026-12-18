@@ -159,7 +159,15 @@ static void ssyacc_add_where(struct icalgauge_impl* impl, char* str1,
 static void set_logic(struct icalgauge_impl* impl,icalgaugelogic l)
 {
     icalpvl_elem e = icalpvl_tail(impl->where);
-    struct icalgauge_where *where = icalpvl_data(e);
+    struct icalgauge_where *where;
+
+    /* An empty where clause, e.g. "... WHERE" with nothing after it,
+       does not add an entry to the list */
+    if (e == 0) {
+        return;
+    }
+
+    where = icalpvl_data(e);
 
     where->logic = l;
 

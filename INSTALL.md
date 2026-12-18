@@ -6,7 +6,7 @@ Please see the comments at the top of CMakeLists.txt for
 the available configuration options you can pass to cmake.
 
 The installation directory defaults to /usr/local on UNIX
-and c:/Program Files on Windows.  You can change this by
+and c:/Program Files on Windows. You can change this by
 passing -DCMAKE_INSTALL_PREFIX=/install/path to cmake.
 
 To build a debug version pass -DCMAKE_BUILD_TYPE=Debug to cmake.
@@ -18,6 +18,8 @@ To build libical you will need:
 - CMake version 3.20.0 or higher
 - Perl
 - libicu (not required but strongly recommended)
+- libiconv (not required by strongly recommended)
+  Iconv functions might be provided in the standard C library or externally in an additional library.
 
 Building on Unix with gcc or clang:
 
@@ -105,7 +107,7 @@ Then you can set the C and C++ compilers at CMake time, like so:
 A couple of necessary dependencies do not have their headers
 and development libraries linked into /usr/local/{include,lib} due
 to possible contamination with the operating system versions of the
-same name.  This is known to be the case with libffi and libxml2
+same name. This is known to be the case with libffi and libxml2
 
 Fix is to export PKG_CONFIG_PATH so CMake can find them, as in:
 
@@ -147,8 +149,8 @@ For more information about building CMake projects on Android see
   **Don't be surprised if there are bugs.**
   **Do NOT use for production code.**
 
-- GObject Introspection.  To generate GObject introspection "typelib"
-  files pass the -DLIBICAL_GOBJECT_INTROSPECTION=True option to cmake.  You'll
+- GObject Introspection. To generate GObject introspection "typelib"
+  files pass the -DLIBICAL_GOBJECT_INTROSPECTION=True option to cmake. You'll
   need to have the GObject Introspection development package v0.6.7 or higher
   installed beforehand.
 
