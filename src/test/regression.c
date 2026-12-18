@@ -4239,6 +4239,17 @@ static void test_gauge_sql(void)
     }
 
     icalgauge_free(g);
+
+    /* A WHERE without any condition used to dereference a NULL pointer */
+    str = "SELECT * FROM VEVENT WHERE";
+
+    g = icalgauge_new_from_sql(str, 0);
+    ok(str, (g != NULL));
+    if (VERBOSE) {
+        icalgauge_dump(g);
+    }
+
+    icalgauge_free(g);
 }
 
 static void test_gauge_compare(void)
