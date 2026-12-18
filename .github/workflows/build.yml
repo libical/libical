@@ -56,7 +56,7 @@ jobs:
       - name: Install dependencies
         run: |
           sudo apt update
-          sudo apt-get -y install python3-pip xml-core libdb-dev gobject-introspection libgirepository1.0-dev valac cmake ninja-build && pip3 install --user gi-docgen
+          sudo apt-get -y install libdb-dev cmake ninja-build
       - name: Configure project
         run: |
           mkdir build
