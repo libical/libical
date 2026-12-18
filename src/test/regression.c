@@ -2478,6 +2478,12 @@ static void test_duration(void)
     }
     str_is("PT4424400S", icaldurationtype_as_ical_string(d), "PT4424400S");
 
+    d = icalduration_from_times(icaltime_from_string("20261218"), icaltime_from_string("20261216"));
+    str_is("later DATE minus earlier DATE", icaldurationtype_as_ical_string(d), "P2D");
+
+    d = icalduration_from_times(icaltime_from_string("20261216"), icaltime_from_string("20261218"));
+    str_is("earlier DATE minus later DATE", icaldurationtype_as_ical_string(d), "-P2D");
+
     // overflow durations
     // all of these tests should return 0 and set icalerrno to ICAL_MALFORMEDDATA_ERROR.
     icalerror_set_errors_are_fatal(false);
@@ -4239,6 +4245,17 @@ static void test_gauge_sql(void)
     }
 
     icalgauge_free(g);
+
+    /* A WHERE without any condition used to dereference a NULL pointer */
+    str = "SELECT * FROM VEVENT WHERE";
+
+    g = icalgauge_new_from_sql(str, 0);
+    ok(str, (g != NULL));
+    if (VERBOSE) {
+        icalgauge_dump(g);
+    }
+
+    icalgauge_free(g);
 }
 
 static void test_gauge_compare(void)
@@ -5953,6 +5970,53 @@ static void test_vcal_utf8(void) // https://github.com/libical/libical/issues/35
     fprintf(stderr, "count is %d\n", count);
     cleanVObject(vtop);
 }
+
+static void test_vcal_utf8_long_value(void)
+{
+    /* A value of 255 or more ASCII characters takes the reduced initial
+       allocation path in fakeUnicode() and must be converted in full. */
+    enum
+    {
+        VALUE_LEN = 1000
+    };
+    char *card = calloc(1, VALUE_LEN + 64);
+    ok("Allocating long vCal test card", (card != NULL));
+    if (!card) {
+        return;
+    }
+    strcpy(card, "BEGIN:VCARD\nVERSION:2.1\nFN:");
+    size_t prefix_len = strlen(card);
+    memset(card + prefix_len, 'A', VALUE_LEN);
+    strcpy(card + prefix_len + VALUE_LEN, "\nEND:VCARD\n");
+
+    VObject *vtop = Parse_MIME(card, (unsigned long)strlen(card));
+    ok("Parsing vCal with a long value", (vtop != 0));
+    int found = 0;
+    if (vtop) {
+        VObjectIterator t;
+        for (initPropIterator(&t, vtop); moreIteration(&t);) {
+            VObject *v = nextVObject(&t);
+            if (strcmp(vObjectName(v), VCFullNameProp) == 0) {
+                const wchar_t *s = vObjectUStringZValue(v);
+                found = 1;
+                ok("Long vCal value is present", (s != NULL));
+                if (s) {
+                    int intact = 1;
+                    for (int i = 0; i < VALUE_LEN; i++) {
+                        if (s[i] != L'A') {
+                            intact = 0;
+                            break;
+                        }
+                    }
+                    ok("Long vCal value converted in full", intact && s[VALUE_LEN] == L'\0');
+                }
+            }
+        }
+        cleanVObject(vtop);
+    }
+    ok("Long vCal FN property found", found);
+    free(card);
+}
 #endif
 
 static void test_geo_non_ascii(void)
@@ -6371,6 +6435,40 @@ static void test_zoneinfo_stuff(void)
     putenv(tzdir);
 #endif
     icaltimezone_set_system_zone_directory(NULL);
+}
+
+static void test_system_etc_zones(void)
+{
+    const bool builtin = icaltimezone_get_builtin_tzdata();
+    icaltimezone_free_builtin_timezones();
+    icaltimezone_set_builtin_tzdata(false);
+    icaltimezone_set_system_zone_directory("test-zoneinfo");
+
+    icalarray *zones = icaltimezone_get_builtin_timezones();
+    int utc = 0;
+    int gmt = 0;
+    int zulu = 0;
+    for (size_t i = 0; i < zones->num_elements; i++) {
+        icaltimezone *zone = icalarray_element_at(zones, i);
+        const char *location = icaltimezone_get_location(zone);
+        if (strcmp(location, "Etc/GMT+12") == 0) {
+            gmt++;
+            ok("enumerated Etc zone loads", icaltimezone_get_component(zone) != NULL);
+        } else if (strcmp(location, "Etc/UTC") == 0) {
+            utc++;
+        } else if (strcmp(location, "Etc/Zulu") == 0) {
+            zulu++;
+            ok("enumerated Etc alias loads", icaltimezone_get_component(zone) != NULL);
+        }
+    }
+    int_is("include an installed Etc zone missing from zone.tab", gmt, 1);
+    int_is("do not duplicate an existing Etc zone", utc, 1);
+    int_is("include an installed Etc alias", zulu, 1);
+    ok("omit unavailable zones", zones->num_elements == 3);
+
+    icaltimezone_free_builtin_timezones();
+    icaltimezone_set_system_zone_directory(NULL);
+    icaltimezone_set_builtin_tzdata(builtin);
 }
 
 static void test_tzid_path_traversal(void)
@@ -9923,6 +10021,7 @@ int main(int argc, const char *argv[])
     test_run("Test UTF-8 Handling", test_utf8, do_test, do_header);
 #if defined(HAVE_ICONV)
     test_run("Test vCal UTF-8 Handling", test_vcal_utf8, do_test, do_header);
+    test_run("Test vCal UTF-8 long value", test_vcal_utf8_long_value, do_test, do_header);
 #endif
     test_run("Test icaltime_compare UTC and zone handling", test_icaltime_compare_utc_zone, do_test, do_header);
     test_run("Test exclusion of recurrences as per r961", test_recurrenceexcluded, do_test,
@@ -9937,6 +10036,7 @@ int main(int argc, const char *argv[])
     test_run("Test comma in quoted value of x property", test_comma_in_quoted_value, do_test,
              do_header);
     test_run("Test setting/unsetting zoneinfo dir", test_zoneinfo_stuff, do_test, do_header);
+    test_run("Test system Etc zones", test_system_etc_zones, do_test, do_header);
     test_run("Test TZID path traversal is rejected", test_tzid_path_traversal, do_test, do_header);
     test_run("Test TZID with UTC time", test_tzid_with_utc_time, do_test, do_header);
     test_run("Test RECURRENCE-ID TZID", test_recur_tzid, do_test, do_header);
