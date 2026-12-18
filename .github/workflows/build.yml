@@ -4,6 +4,10 @@ permissions:
 on: # yamllint disable-line rule:truthy
   - push
   - pull_request
+# a new push to a pull request cancels its earlier run; every other run gets its own group
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
 env:
   COMMON_ARGS:
 jobs:
