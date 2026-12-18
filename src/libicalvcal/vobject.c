@@ -1373,19 +1373,39 @@ wchar_t* fakeUnicode(const char *ps, size_t *bytes)
      *
      * 	method2_out_size = zs * sizeof(wchar_t) / 3
      *
-     * would be more reasonable. Since there is no way of knowing in
-     * advance what is in @ps, method 1 will be chosen if that is a 1KB
-     * allocation (or less), and method 2 otherwise. From there, the
-     * standard exponential progression for realloc is applied.
+     * would be more reasonable, but resuming conversion after the
+     * output buffer fills up drops the rest of long values with the
+     * macOS iconv implementation, so method 1 is always used. The
+     * growth path below is kept only as a safety net.
      */
 
     if (!ps) {
         return (wchar_t *)0;
     }
 
-    size_t zs = strlen(ps), out_size, out_rem;
-    char *out_block, *out_iter;
-    iconv_t conv = iconv_open("wchar_t", "utf-8");
+    size_t zs = strlen(ps), out_size = 0, out_rem = 0;
+    char *out_block = NULL, *out_iter = NULL;
+    const char *encoding = NULL;
+
+    /* The macOS iconv "wchar_t" encoding depends on the locale and
+     * rejects non-ASCII UTF-8 in the C locale, so name the wide
+     * encoding explicitly. */
+    if (sizeof(wchar_t) == 2) {
+#if defined(HAVE_WORDS_BIGENDIAN)
+        encoding = "UTF-16BE";
+#else
+        encoding = "UTF-16LE";
+#endif
+    } else if (sizeof(wchar_t) == 4) {
+#if defined(HAVE_WORDS_BIGENDIAN)
+        encoding = "UTF-32BE";
+#else
+        encoding = "UTF-32LE";
+#endif
+    } else {
+        encoding = "wchar_t";
+    }
+    iconv_t conv = iconv_open(encoding, "UTF-8");
 
     if (conv == (iconv_t)-1)
         return (wchar_t *)0;
@@ -1395,10 +1415,10 @@ wchar_t* fakeUnicode(const char *ps, size_t *bytes)
         iconv_close(conv);
         return (wchar_t *)0;
     }
-    /* Initial allocation size as per above. */
-    out_size = out_rem = zs * sizeof(wchar_t);
-    if (out_size >= 1024 - sizeof(wchar_t))
-        out_size /= 3;
+    /* Initial allocation size as per above. The remaining size passed
+       to iconv() must not exceed the allocated size. */
+    out_size = zs * sizeof(wchar_t);
+    out_rem = out_size;
     out_block = malloc(out_size + sizeof(wchar_t));
     if (!out_block) {
         iconv_close(conv);
@@ -1413,26 +1433,35 @@ wchar_t* fakeUnicode(const char *ps, size_t *bytes)
         if (ret != (size_t)-1)
             continue;
         // iconv errored
-        if (errno == EILSEQ || errno == EINVAL) {
+        if ((errno == EILSEQ || errno == EINVAL) &&
+            out_rem >= sizeof(wchar_t)) {
             // start again
             ++ps;
             --zs;
             continue;
         }
-        if (errno != E2BIG)
+        if (errno != E2BIG && errno != EILSEQ && errno != EINVAL)
             break;
-        out_rem  += out_size;
-        out_size *= 2;
-        char *new_block = malloc(out_size + sizeof(wchar_t));
+        size_t used = (size_t)(out_iter - out_block);
+        size_t new_size = out_size * 2;
+        if (new_size <= out_size) {
+            free(out_block);
+            iconv_close(conv);
+            return (wchar_t *)0;
+        }
+        char *new_block = malloc(new_size + sizeof(wchar_t));
         if (!new_block) {
             free(out_block);
             iconv_close(conv);
             return (wchar_t *)0;
         }
-        out_iter = new_block + (out_iter - out_block);
+        memcpy(new_block, out_block, used);
+        memset(new_block + used, '\0', new_size - used + sizeof(wchar_t));
         free(out_block);
         out_block = new_block;
-        memset(out_block, '\0', out_size + sizeof(wchar_t));
+        out_iter = out_block + used;
+        out_rem += new_size - out_size;
+        out_size = new_size;
     }
     iconv_close(conv);
 

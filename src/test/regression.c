@@ -5970,6 +5970,53 @@ static void test_vcal_utf8(void) // https://github.com/libical/libical/issues/35
     fprintf(stderr, "count is %d\n", count);
     cleanVObject(vtop);
 }
+
+static void test_vcal_utf8_long_value(void)
+{
+    /* A value of 255 or more ASCII characters takes the reduced initial
+       allocation path in fakeUnicode() and must be converted in full. */
+    enum
+    {
+        VALUE_LEN = 1000
+    };
+    char *card = calloc(1, VALUE_LEN + 64);
+    ok("Allocating long vCal test card", (card != NULL));
+    if (!card) {
+        return;
+    }
+    strcpy(card, "BEGIN:VCARD\nVERSION:2.1\nFN:");
+    size_t prefix_len = strlen(card);
+    memset(card + prefix_len, 'A', VALUE_LEN);
+    strcpy(card + prefix_len + VALUE_LEN, "\nEND:VCARD\n");
+
+    VObject *vtop = Parse_MIME(card, (unsigned long)strlen(card));
+    ok("Parsing vCal with a long value", (vtop != 0));
+    int found = 0;
+    if (vtop) {
+        VObjectIterator t;
+        for (initPropIterator(&t, vtop); moreIteration(&t);) {
+            VObject *v = nextVObject(&t);
+            if (strcmp(vObjectName(v), VCFullNameProp) == 0) {
+                const wchar_t *s = vObjectUStringZValue(v);
+                found = 1;
+                ok("Long vCal value is present", (s != NULL));
+                if (s) {
+                    int intact = 1;
+                    for (int i = 0; i < VALUE_LEN; i++) {
+                        if (s[i] != L'A') {
+                            intact = 0;
+                            break;
+                        }
+                    }
+                    ok("Long vCal value converted in full", intact && s[VALUE_LEN] == L'\0');
+                }
+            }
+        }
+        cleanVObject(vtop);
+    }
+    ok("Long vCal FN property found", found);
+    free(card);
+}
 #endif
 
 static void test_geo_non_ascii(void)
@@ -9974,6 +10021,7 @@ int main(int argc, const char *argv[])
     test_run("Test UTF-8 Handling", test_utf8, do_test, do_header);
 #if defined(HAVE_ICONV)
     test_run("Test vCal UTF-8 Handling", test_vcal_utf8, do_test, do_header);
+    test_run("Test vCal UTF-8 long value", test_vcal_utf8_long_value, do_test, do_header);
 #endif
     test_run("Test icaltime_compare UTC and zone handling", test_icaltime_compare_utc_zone, do_test, do_header);
     test_run("Test exclusion of recurrences as per r961", test_recurrenceexcluded, do_test,
