@@ -4632,7 +4632,7 @@ static void test_fileset(void)
 
 static void test_fileset_safe_save_backup(void)
 {
-#if defined(HAVE_UNLINK) && !defined(_WIN32)
+#if defined(HAVE_UNLINK) && !defined(_WIN32) //krazy:exclude=cpp
     const char *path = "test_fileset_backup.ics";
     const char *backup = "test_fileset_backup.ics.bak";
     const char *other = "test_fileset_backup.other";
@@ -5158,9 +5158,9 @@ static void test_langbind(void)
     icalcomponent_free(c);
 
     /* newlines are dropped from the value, including a trailing one */
-    p = icalproperty_new_url("http://a\n\nb\n");
+    p = icalproperty_new_url("https://a\n\nb\n");
     ok("eval_string drops newlines",
-       strstr(icallangbind_property_eval_string(p, ":"), ", 'value':'http://ab'") != NULL);
+       strstr(icallangbind_property_eval_string(p, ":"), ", 'value':'https://ab'") != NULL);
     icalproperty_free(p);
 }
 
