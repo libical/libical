@@ -5,6 +5,27 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [4.1.0] - Unreleased
+
+- libical:
+  - Include installed `Etc/*` time zones and their aliases in `icaltimezone_get_builtin_timezones()`
+    when using system time zone data, even if they are missing from `zone.tab`.
+  - Install all time zone files listed in `zones.tab` when using bundled time zone data.
+    Previously, zones such as `Etc/UTC` and `US/Eastern` were listed but could not be loaded.
+
+- libical, libicalss:
+  - C++ bindings now throw strings rather than int exceptions.
+
+- libical, libicalvcard:
+  - Add independent runtime limits for vCard text lists, calendar component nesting and
+    multi-valued parameters through `icallimit_get()` and `icallimit_set()`, preserving
+    the existing defaults and boundary behavior.
+
+- libicalvcal:
+  - Now supports UTF8, as long as the libiconv functions are available. Note that the `iconv()`
+    functions might be provided in the standard C library or externally in an additional library
+    (Windows: for example, by using vcpkg to install libiconv).
+
 ## [4.0.10] - Unreleased
 
 - libical:

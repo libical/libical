@@ -5910,6 +5910,115 @@ static void test_vcal_encoded_value_eof(void)
     }
 }
 
+#if defined(HAVE_ICONV)
+static char *handle_n(VObject *v)
+{
+    static char msg[160];
+    static char conv[10];
+
+    VObjectIterator tt;
+    memset(msg, '\0', sizeof(msg));
+    strncpy(msg, "N:", sizeof(msg));
+    for (initPropIterator(&tt, v); moreIteration(&tt);) {
+        VObject *vv = nextVObject(&tt);
+        int type = vObjectValueType(vv);
+        if (type == VCVT_USTRINGZ) {
+            const wchar_t *s = vObjectUStringZValue(vv);
+            while (*s != L'\0') {
+                memset(conv, '\0', sizeof(conv));
+                snprintf(conv, sizeof(conv), " U+%04x", (unsigned int)*s++);
+                strncat(msg, conv, sizeof(msg) - strlen(msg) - 1);
+            }
+        }
+    }
+    return msg;
+}
+
+static void test_vcal_utf8(void) // https://github.com/libical/libical/issues/353
+{
+    char msg[128];
+
+    static const char *results[] = {
+        "N: U+0411 U+041d U+0415",
+        "N: U+00e4 U+00f6 U+00fc U+00df",
+        "N: U+00e4 U+00f6 U+00fc U+00df",
+    };
+
+    char utf8string[] =
+        "BEGIN:VCARD\n"
+        "VERSION:3.0\n"
+        "N:\xd0\x91\xd0\x9d;\xd0\x95\n"                           /* some russian */
+        "N;ENCODING=QUOTED-PRINTABLE:=C3=A4=C3=B6;=C3=BC=C3=9F\n" /* some umlauts */
+        "N;ENCODING=QUOTED-PRINTABLE:=c3=a4=c3=b6;=c3=bC=c3=9f\n"
+        "TEL;TYPE=WORK:+7 1\n"
+        "UID:040000008200E00074C5B7101A82E0080000000080C48A8CC733D401000000000000000001000000DE02EE07D0274B29A0031412BD51B565\n"
+        "REV:2018-08-14T12:08:45Z\n"
+        "END:VCARD\n";
+    VObject *vtop = Parse_MIME(utf8string, (unsigned long)strlen(utf8string));
+    ok("Parsing vCal with utf8", (vtop != 0));
+    VObjectIterator t;
+    int count = 0;
+    for (initPropIterator(&t, vtop); moreIteration(&t);) {
+        VObject *v = nextVObject(&t);
+        const char *name = vObjectName(v);
+        if (strcmp(name, VCNameProp) == 0) {
+            snprintf(msg, sizeof(msg), "vcal utf8 test %d", count);
+            str_is(msg, handle_n(v), results[count]);
+            count++;
+        }
+    }
+    fprintf(stderr, "count is %d\n", count);
+    cleanVObject(vtop);
+}
+
+static void test_vcal_utf8_long_value(void)
+{
+    /* A value of 255 or more ASCII characters takes the reduced initial
+       allocation path in fakeUnicode() and must be converted in full. */
+    enum
+    {
+        VALUE_LEN = 1000
+    };
+    char *card = calloc(1, VALUE_LEN + 64);
+    ok("Allocating long vCal test card", (card != NULL));
+    if (!card) {
+        return;
+    }
+    strcpy(card, "BEGIN:VCARD\nVERSION:2.1\nFN:");
+    size_t prefix_len = strlen(card);
+    memset(card + prefix_len, 'A', VALUE_LEN);
+    strcpy(card + prefix_len + VALUE_LEN, "\nEND:VCARD\n");
+
+    VObject *vtop = Parse_MIME(card, (unsigned long)strlen(card));
+    ok("Parsing vCal with a long value", (vtop != 0));
+    int found = 0;
+    if (vtop) {
+        VObjectIterator t;
+        for (initPropIterator(&t, vtop); moreIteration(&t);) {
+            VObject *v = nextVObject(&t);
+            if (strcmp(vObjectName(v), VCFullNameProp) == 0) {
+                const wchar_t *s = vObjectUStringZValue(v);
+                found = 1;
+                ok("Long vCal value is present", (s != NULL));
+                if (s) {
+                    int intact = 1;
+                    for (int i = 0; i < VALUE_LEN; i++) {
+                        if (s[i] != L'A') {
+                            intact = 0;
+                            break;
+                        }
+                    }
+                    ok("Long vCal value converted in full", intact && s[VALUE_LEN] == L'\0');
+                }
+            }
+        }
+        cleanVObject(vtop);
+    }
+    ok("Long vCal FN property found", found);
+    free(card);
+}
+#endif
+
 static void test_geo_non_ascii(void)
 {
     /* Bytes >= 0x80 must not reach isspace()/isdigit() as negative values */
@@ -6326,6 +6435,40 @@ static void test_zoneinfo_stuff(void)
     putenv(tzdir);
 #endif
     icaltimezone_set_system_zone_directory(NULL);
+}
+
+static void test_system_etc_zones(void)
+{
+    const bool builtin = icaltimezone_get_builtin_tzdata();
+    icaltimezone_free_builtin_timezones();
+    icaltimezone_set_builtin_tzdata(false);
+    icaltimezone_set_system_zone_directory("test-zoneinfo");
+
+    icalarray *zones = icaltimezone_get_builtin_timezones();
+    int utc = 0;
+    int gmt = 0;
+    int zulu = 0;
+    for (size_t i = 0; i < zones->num_elements; i++) {
+        icaltimezone *zone = icalarray_element_at(zones, i);
+        const char *location = icaltimezone_get_location(zone);
+        if (strcmp(location, "Etc/GMT+12") == 0) {
+            gmt++;
+            ok("enumerated Etc zone loads", icaltimezone_get_component(zone) != NULL);
+        } else if (strcmp(location, "Etc/UTC") == 0) {
+            utc++;
+        } else if (strcmp(location, "Etc/Zulu") == 0) {
+            zulu++;
+            ok("enumerated Etc alias loads", icaltimezone_get_component(zone) != NULL);
+        }
+    }
+    int_is("include an installed Etc zone missing from zone.tab", gmt, 1);
+    int_is("do not duplicate an existing Etc zone", utc, 1);
+    int_is("include an installed Etc alias", zulu, 1);
+    ok("omit unavailable zones", zones->num_elements == 3);
+
+    icaltimezone_free_builtin_timezones();
+    icaltimezone_set_system_zone_directory(NULL);
+    icaltimezone_set_builtin_tzdata(builtin);
 }
 
 static void test_tzid_path_traversal(void)
@@ -8524,12 +8667,70 @@ static void test_internal_limits(void)
     int_is("max recurrence search", (int)icallimit_get(ICAL_LIMIT_RECURRENCE_SEARCH), 100000);
     int_is("time standing still", (int)icallimit_get(ICAL_LIMIT_RECURRENCE_TIME_STANDING_STILL), 50);
     int_is("max rrule search", (int)icallimit_get(ICAL_LIMIT_RRULE_SEARCH), 500);
+    int_is("max text list length", (int)icallimit_get(ICAL_LIMIT_TEXT_LIST_LENGTH), 10000);
+    int_is("max component nesting", (int)icallimit_get(ICAL_LIMIT_COMPONENT_NESTING_LEVELS), 100);
+    int_is("max parameter values", (int)icallimit_get(ICAL_LIMIT_PARAMETER_VALUES), 500);
 
     icallimit_set(ICAL_LIMIT_PROPERTIES, 10);
     int_is("properties limit", (int)icallimit_get(ICAL_LIMIT_PROPERTIES), 10);
 
     icallimit_set(ICAL_LIMIT_VALUE_CHARS, SIZE_MAX);
     ok("value chars is size_max", icallimit_get(ICAL_LIMIT_VALUE_CHARS) == SIZE_MAX);
+}
+
+static void test_independent_parser_limits(void)
+{
+    const size_t parameter_values = icallimit_get(ICAL_LIMIT_PARAMETER_VALUES);
+    const size_t property_values = icallimit_get(ICAL_LIMIT_PROPERTY_VALUES);
+    const size_t nesting_levels = icallimit_get(ICAL_LIMIT_COMPONENT_NESTING_LEVELS);
+    const char *calendar = "BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nSUMMARY:test\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n";
+    icalparameter *param;
+    icalcomponent *comp;
+
+    /* Configuring property values must not truncate a multi-valued parameter. */
+    icallimit_set(ICAL_LIMIT_PROPERTY_VALUES, 0);
+    param = icalparameter_new_from_string("MEMBER=\"mailto:a\",\"mailto:b\",\"mailto:c\"");
+    ok("multi-valued parameter parsed", param != NULL);
+    str_is("property limit does not affect parameter", icalparameter_as_ical_string(param),
+           "MEMBER=\"mailto:a\",\"mailto:b\",\"mailto:c\"");
+    icalparameter_free(param);
+
+    /* Preserve the existing inclusive counter behavior of the parameter parser. */
+    icallimit_set(ICAL_LIMIT_PARAMETER_VALUES, 0);
+    param = icalparameter_new_from_string("MEMBER=\"mailto:a\",\"mailto:b\",\"mailto:c\"");
+    str_is("parameter limit takes effect", icalparameter_as_ical_string(param), "MEMBER=\"mailto:a\"");
+    icalparameter_free(param);
+
+    icallimit_set(ICAL_LIMIT_PROPERTY_VALUES, property_values);
+    comp = icalcomponent_new_from_string("BEGIN:VEVENT\r\nRDATE:20261116T100000Z,20261117T100000Z\r\nEND:VEVENT\r\n");
+    ok("property parsed", comp != NULL);
+    int_is("parameter limit does not affect property values", icalcomponent_count_properties(comp, ICAL_RDATE_PROPERTY), 2);
+    icalcomponent_free(comp);
+    icallimit_set(ICAL_LIMIT_PARAMETER_VALUES, SIZE_MAX);
+    param = icalparameter_new_from_string("DISPLAY=BADGE,GRAPHIC,THUMBNAIL");
+    str_is("unlimited enumerated parameter", icalparameter_as_ical_string(param), "DISPLAY=BADGE,GRAPHIC,THUMBNAIL");
+    icalparameter_free(param);
+    icallimit_set(ICAL_LIMIT_PARAMETER_VALUES, parameter_values);
+
+    icallimit_set(ICAL_LIMIT_COMPONENT_NESTING_LEVELS, 1);
+    icalerror_clear_errno();
+    comp = icalparser_parse_string(calendar);
+    ok("over-limit nesting stops parsing", comp == NULL);
+    ok("over-limit nesting reports malformed data", icalerrno == ICAL_MALFORMEDDATA_ERROR);
+    if (comp) {
+        icalcomponent_free(comp);
+    }
+    icallimit_set(ICAL_LIMIT_COMPONENT_NESTING_LEVELS, 2);
+    comp = icalparser_parse_string(calendar);
+    ok("nesting at configured limit parses", comp != NULL);
+    ok("nested event preserved", icalcomponent_get_first_component(comp, ICAL_VEVENT_COMPONENT) != NULL);
+    icalcomponent_free(comp);
+    icallimit_set(ICAL_LIMIT_COMPONENT_NESTING_LEVELS, SIZE_MAX);
+    comp = icalparser_parse_string(calendar);
+    ok("unlimited nesting parses", comp != NULL);
+    icalcomponent_free(comp);
+    icallimit_set(ICAL_LIMIT_COMPONENT_NESTING_LEVELS, nesting_levels);
+    icalerror_clear_errno();
 }
 
 static void test_icaldurationtype_normalize(void)
@@ -9667,6 +9868,8 @@ int main(int argc, const char *argv[])
 #if defined(HAVE_GETOPT)
     int c;
 #endif
+    setlocale(LC_ALL, ""); // needed for vcal unicode testing
+
     int do_test = 0;
     int do_header = 0;
     int failed_count = 0;
@@ -9816,6 +10019,10 @@ int main(int argc, const char *argv[])
     test_run("Test line breaks in unescaped values", test_value_line_break_injection, do_test, do_header);
     test_run("Test non-ASCII bytes in GEO values", test_geo_non_ascii, do_test, do_header);
     test_run("Test UTF-8 Handling", test_utf8, do_test, do_header);
+#if defined(HAVE_ICONV)
+    test_run("Test vCal UTF-8 Handling", test_vcal_utf8, do_test, do_header);
+    test_run("Test vCal UTF-8 long value", test_vcal_utf8_long_value, do_test, do_header);
+#endif
     test_run("Test icaltime_compare UTC and zone handling", test_icaltime_compare_utc_zone, do_test, do_header);
     test_run("Test exclusion of recurrences as per r961", test_recurrenceexcluded, do_test,
              do_header);
@@ -9829,6 +10036,7 @@ int main(int argc, const char *argv[])
     test_run("Test comma in quoted value of x property", test_comma_in_quoted_value, do_test,
              do_header);
     test_run("Test setting/unsetting zoneinfo dir", test_zoneinfo_stuff, do_test, do_header);
+    test_run("Test system Etc zones", test_system_etc_zones, do_test, do_header);
     test_run("Test TZID path traversal is rejected", test_tzid_path_traversal, do_test, do_header);
     test_run("Test TZID with UTC time", test_tzid_with_utc_time, do_test, do_header);
     test_run("Test RECURRENCE-ID TZID", test_recur_tzid, do_test, do_header);
@@ -9871,6 +10079,7 @@ int main(int argc, const char *argv[])
     test_run("Test property values from string", test_value_from_string, do_test, do_header);
     test_run("Test normalizing time", test_icaltime_normalize, do_test, do_header);
     test_run("Test whitespace in TEXT values", test_text_value_whitespace, do_test, do_header);
+    test_run("Test independent parser limits", test_independent_parser_limits, do_test, do_header);
     test_run("Test setting/getting internal limits", test_internal_limits, do_test, do_header);
     test_run("Test normalizing duration", test_icaldurationtype_normalize, do_test, do_header);
     test_run("Test removing component properties by kind", test_icalcomponent_remove_property_by_kind, do_test, do_header);

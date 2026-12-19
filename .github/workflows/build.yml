@@ -91,7 +91,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - name: Install dependencies
-        run: brew install pkg-config ninja glib libxml2 icu4c berkeley-db
+        run: brew install pkg-config ninja glib libxml2 icu4c libiconv berkeley-db
       - name: Configure project
         run: |
           mkdir build
@@ -110,7 +110,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - name: Install dependencies
-        run: brew install pkg-config ninja glib libxml2 icu4c berkeley-db
+        run: brew install pkg-config ninja glib libxml2 icu4c libiconv berkeley-db
       - name: Configure project
         run: |
           mkdir build

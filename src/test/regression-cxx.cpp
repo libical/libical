@@ -186,8 +186,8 @@ void test_cxx(void)
         icalerrno = ICAL_NO_ERROR;
         const VComponent v = VComponent(string("HFHFHFHF"));
     }
-    catch (const icalerrorenum &err) {
-        if (err == ICAL_BADARG_ERROR) {
+    catch (const exception &e) {
+        if (strcmp(e.what(), icalerror_strerror(ICAL_BADARG_ERROR)) == 0) {
             caughtException = 1;
         }
     }

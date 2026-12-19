@@ -142,7 +142,7 @@
 cmake_minimum_required(VERSION 3.20.0)
 project(
   libical
-  VERSION 4.0.10
+  VERSION 4.0.99
   DESCRIPTION "An implementation of basic iCAL protocols"
   HOMEPAGE_URL "https://libical.github.io/libical/"
   LANGUAGES
@@ -170,10 +170,10 @@ set(
 )
 
 set(LIBICAL_LIB_MAJOR_SOVERSION "4")
-set(LIBICAL_LIB_MINOR_SOVERSION "0")
+set(LIBICAL_LIB_MINOR_SOVERSION "1")
 set(LIBICAL_LIB_SOVERSION_STRING "${LIBICAL_LIB_MAJOR_SOVERSION}.${LIBICAL_LIB_MINOR_SOVERSION}")
 
-set(PROJECT_VERSION "4.0")
+set(PROJECT_VERSION "4.1")
 
 # The default library build type is shared. use LIBICAL_STATIC to build static libraries instead.
 set(LIBRARY_TYPE SHARED)
@@ -338,6 +338,25 @@ if(CMAKE_CL_64)
       FIND_LIBRARY_USE_LIB64_PATHS
         True
   )
+endif()
+
+# iconv is highly recommended for utf8 support in vcal
+find_package(Iconv)
+set_package_properties(
+  Iconv
+  PROPERTIES
+    TYPE
+      RECOMMENDED
+    PURPOSE
+      "Required for UTF8 support in libicalvcal."
+)
+add_feature_info(
+  "UTF8 support in libicalvcal"
+  Iconv_FOUND
+  "build in UTF8 support in libicalvcal"
+)
+if(Iconv_FOUND)
+  set(HAVE_ICONV 1)
 endif()
 
 # libicu is highly recommended for RSCALE support
