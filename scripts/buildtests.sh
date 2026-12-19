@@ -833,7 +833,7 @@ KRAZY() {
   echo "===== START KRAZY ====="
   cd "$TOP" || exit 1
   rm -f krazy.out
-  krazy2all 2>&1 | tee krazy.out
+  krazy2all --error-exitcode=1 2>&1 | tee krazy.out
   status=$?
   if (test $status -gt 0); then
     echo "Krazy warnings encountered.  Exiting..."
