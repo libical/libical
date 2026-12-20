@@ -1673,6 +1673,62 @@ static void test_allocation_failures(void)
     }
 #endif
 
+    /* Ensure failed realloc in icalmemory_append_* does not inflate buf_size */
+    {
+        size_t buf_size = 8;
+        char *buf = icalmemory_new_buffer(buf_size);
+        char *pos = buf;
+
+        ok("allocated initial buffer for append_string failure test", buf != NULL);
+        if (buf) {
+            icalmemory_append_string(&buf, &pos, &buf_size, "abc");
+            testmalloc_set_max_successful_allocs(0);
+            icalerror_clear_errno();
+            icalmemory_append_string(&buf, &pos, &buf_size, "1234567890");
+            ok("append_string sets NEWFAILED on resize failure",
+               icalerrno == ICAL_NEWFAILED_ERROR);
+            int_is("append_string preserves buf_size on resize failure", (int)buf_size, 8);
+            str_is("append_string preserves content on resize failure", buf, "abc");
+
+            /* A follow-up append must still see the real buf_size and not overflow */
+            icalerror_clear_errno();
+            icalmemory_append_string(&buf, &pos, &buf_size, "defghi");
+            ok("subsequent append_string still fails safely on resize failure",
+               icalerrno == ICAL_NEWFAILED_ERROR);
+            int_is("subsequent append_string still preserves buf_size", (int)buf_size, 8);
+            str_is("subsequent append_string preserves content", buf, "abc");
+            testmalloc_set_max_successful_allocs(-1);
+            icalmemory_free_buffer(buf);
+        }
+    }
+
+    {
+        size_t buf_size = 4;
+        char *buf = icalmemory_new_buffer(buf_size);
+        char *pos = buf;
+
+        ok("allocated initial buffer for append_char failure test", buf != NULL);
+        if (buf) {
+            icalmemory_append_char(&buf, &pos, &buf_size, 'a');
+            icalmemory_append_char(&buf, &pos, &buf_size, 'b');
+            icalmemory_append_char(&buf, &pos, &buf_size, 'c');
+
+            testmalloc_set_max_successful_allocs(0);
+            icalerror_clear_errno();
+            icalmemory_append_char(&buf, &pos, &buf_size, 'd');
+            ok("append_char sets NEWFAILED on resize failure",
+               icalerrno == ICAL_NEWFAILED_ERROR);
+            int_is("append_char preserves buf_size on resize failure", (int)buf_size, 4);
+
+            icalmemory_append_encoded_string(&buf, &pos, &buf_size, "0123456789^\"");
+            icalmemory_append_decoded_string(&buf, &pos, &buf_size, "0123456789^n");
+            int_is("append_encoded/decoded preserve buf_size on resize failure", (int)buf_size, 4);
+            str_is("append_char preserves content on resize failure", buf, "abc");
+            testmalloc_set_max_successful_allocs(-1);
+            icalmemory_free_buffer(buf);
+        }
+    }
+
     icalerror_clear_errno();
     icalerror_set_errors_are_fatal(estate);
 }
