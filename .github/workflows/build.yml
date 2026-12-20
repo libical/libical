@@ -4,8 +4,14 @@ permissions:
 on: # yamllint disable-line rule:truthy
   - push
   - pull_request
+# a new push to a pull request cancels its earlier run; every other run gets its own group
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
 env:
   COMMON_ARGS:
+  CTEST_OUTPUT_ON_FAILURE: 1
+  CTEST_PARALLEL_LEVEL: 4
 jobs:
   build-windows:
     strategy:
@@ -13,6 +19,7 @@ jobs:
         configuration:
           - Debug
     runs-on: windows-2022
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
       - uses: ilammy/msvc-dev-cmd@v1
@@ -24,16 +31,13 @@ jobs:
           # the vcpkg build is very slow. we keep it here as a comment for future reference
           # cmake -B build --warn-uninitialized -G Ninja "-DCMAKE_TOOLCHAIN_FILE=%VCPKG_ROOT%\scripts\buildsystems\vcpkg.cmake" -DLIBICAL_DEVMODE_MEMORY_CONSISTENCY=True -DCMAKE_BUILD_TYPE=${{ matrix.configuration }} -DLIBICAL_DEVMODE=True -DLIBICAL_ENABLE_BUILTIN_TZDATA=True -DLIBICAL_BUILD_TESTING_BIGFUZZ=True -DLIBICAL_GLIB=False -DLIBICAL_GOBJECT_INTROSPECTION=False -DLIBICAL_GLIB_VAPI=False -DLIBICAL_GLIB_CHECK_API_FILES=False -DLIBICAL_GLIB_BUILD_DOCS=False -DLIBICAL_BUILD_TESTING_LONGRUNNING=True
           # the non-vcpkg build is fast
-          cmake -B build --warn-uninitialized -Werror=dev -G Ninja -DLIBICAL_DEVMODE_MEMORY_CONSISTENCY=True -DCMAKE_BUILD_TYPE=${{ matrix.configuration }} -DLIBICAL_DEVMODE=True -DLIBICAL_ENABLE_BUILTIN_TZDATA=True  -DLIBICAL_GLIB_BUILD_DOCS=False -DLIBICAL_GLIB=False -DLIBICAL_GOBJECT_INTROSPECTION=False -DLIBICAL_GLIB_VAPI=False -DLIBICAL_BUILD_TESTING_BIGFUZZ=True -DLIBICAL_BUILD_TESTING_LONGRUNNING=True
+          cmake -B build --warn-uninitialized -Werror=dev -G Ninja -DLIBICAL_DEVMODE_MEMORY_CONSISTENCY=True -DCMAKE_BUILD_TYPE=${{ matrix.configuration }} -DLIBICAL_DEVMODE=True -DLIBICAL_ENABLE_BUILTIN_TZDATA=True  -DLIBICAL_GLIB_BUILD_DOCS=False -DLIBICAL_GLIB=False -DLIBICAL_GOBJECT_INTROSPECTION=False -DLIBICAL_GLIB_VAPI=False -DLIBICAL_BUILD_TESTING_BIGFUZZ=True -DDART_TESTING_TIMEOUT=300 -DLIBICAL_BUILD_TESTING_LONGRUNNING=True
         shell: cmd
       - name: Build project
         run: cmake --build build
         shell: cmd
       - name: Test project
-        run: |
-          cd build
-          ctest --test-dir .
-          ctest --rerun-failed --output-on-failure
+        run: ctest --test-dir build
         shell: cmd
 
   build-ubuntu:
@@ -42,6 +46,7 @@ jobs:
         configuration:
           - Debug
     runs-on: ubuntu-22.04
+    timeout-minutes: 20
     env:
       #ASAN_OPTIONS: detect_leaks=0 # breaks LEAK_SANITIZE
       CC: clang
@@ -51,15 +56,15 @@ jobs:
       - name: Install dependencies
         run: |
           sudo apt update
-          sudo apt-get -y install python3-pip xml-core libdb-dev gobject-introspection libgirepository1.0-dev valac cmake ninja-build && pip3 install --user gi-docgen
+          sudo apt-get -y install libdb-dev cmake ninja-build
       - name: Configure project
         run: |
           mkdir build
-          cmake -B build --warn-uninitialized -Werror=dev -G Ninja -DLIBICAL_DEVMODE_MEMORY_CONSISTENCY=True -DLIBICAL_DEVMODE_ADDRESS_SANITIZER=True -DLIBICAL_DEVMODE_LEAK_SANITIZER=True -DLIBICAL_DEVMODE_UNDEFINED_SANITIZER=True -DCMAKE_BUILD_TYPE=${{ matrix.configuration }} -DLIBICAL_DEVMODE=True -DLIBICAL_GLIB_BUILD_DOCS=False -DLIBICAL_GLIB=False -DLIBICAL_GOBJECT_INTROSPECTION=False -DLIBICAL_GLIB_VAPI=False -DLIBICAL_GLIB_CHECK_API_FILES=False -DLIBICAL_BUILD_TESTING_BIGFUZZ=True -DLIBICAL_BUILD_TESTING_LONGRUNNING=True -DLIBICAL_BUILD_VZIC=False -DLIBICAL_JAVA_BINDINGS=False
+          cmake -B build --warn-uninitialized -Werror=dev -G Ninja -DLIBICAL_DEVMODE_MEMORY_CONSISTENCY=True -DLIBICAL_DEVMODE_ADDRESS_SANITIZER=True -DLIBICAL_DEVMODE_LEAK_SANITIZER=True -DLIBICAL_DEVMODE_UNDEFINED_SANITIZER=True -DCMAKE_BUILD_TYPE=${{ matrix.configuration }} -DLIBICAL_DEVMODE=True -DLIBICAL_GLIB_BUILD_DOCS=False -DLIBICAL_GLIB=False -DLIBICAL_GOBJECT_INTROSPECTION=False -DLIBICAL_GLIB_VAPI=False -DLIBICAL_GLIB_CHECK_API_FILES=False -DLIBICAL_BUILD_TESTING_BIGFUZZ=True -DDART_TESTING_TIMEOUT=300 -DLIBICAL_BUILD_TESTING_LONGRUNNING=True -DLIBICAL_BUILD_VZIC=False -DLIBICAL_JAVA_BINDINGS=False
       - name: Build project
         run: cmake --build build
       - name: Test project
-        run: cd build && (ctest --test-dir . || ctest --rerun-failed --output-on-failure)
+        run: ctest --test-dir build
 
   build-ubuntu-no-sanitizer:
     strategy:
@@ -67,6 +72,7 @@ jobs:
         configuration:
           - Debug
     runs-on: ubuntu-22.04
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
       - name: Install dependencies
@@ -76,30 +82,11 @@ jobs:
       - name: Configure project
         run: |
           mkdir build
-          cmake -B build --warn-uninitialized -Werror=dev -G Ninja -DCMAKE_BUILD_TYPE=${{ matrix.configuration }} -DLIBICAL_DEVMODE=True -DLIBICAL_GLIB_BUILD_DOCS=True -DLIBICAL_GLIB=True -DLIBICAL_GOBJECT_INTROSPECTION=True -DLIBICAL_GLIB_VAPI=True -DLIBICAL_GLIB_CHECK_API_FILES=True -DLIBICAL_BUILD_TESTING_BIGFUZZ=True  -DLIBICAL_BUILD_TESTING_LONGRUNNING=True -DLIBICAL_BUILD_VZIC=True -DLIBICAL_JAVA_BINDINGS=False
+          cmake -B build --warn-uninitialized -Werror=dev -G Ninja -DCMAKE_BUILD_TYPE=${{ matrix.configuration }} -DLIBICAL_DEVMODE=True -DLIBICAL_GLIB_BUILD_DOCS=True -DLIBICAL_GLIB=True -DLIBICAL_GOBJECT_INTROSPECTION=True -DLIBICAL_GLIB_VAPI=True -DLIBICAL_GLIB_CHECK_API_FILES=True -DLIBICAL_BUILD_TESTING_BIGFUZZ=True -DDART_TESTING_TIMEOUT=300  -DLIBICAL_BUILD_TESTING_LONGRUNNING=True -DLIBICAL_BUILD_VZIC=True -DLIBICAL_JAVA_BINDINGS=False
       - name: Build project
         run: cmake --build build
       - name: Test project
-        run: cd build && (ctest --test-dir . || ctest --rerun-failed --output-on-failure)
-
-  build-macos-no-sanitizer:
-    strategy:
-      matrix:
-        configuration:
-          - Debug
-    runs-on: xcode-27
-    steps:
-      - uses: actions/checkout@v7
-      - name: Install dependencies
-        run: brew install pkg-config ninja glib libxml2 icu4c libiconv berkeley-db
-      - name: Configure project
-        run: |
-          mkdir build
-          cmake -B build "-DCMAKE_PREFIX_PATH=$(brew --prefix icu4c);$(brew --prefix libxml2)" -Wuninitialized -Wunused_cli -Wauthor -Winstall_absolute_destination -Wdeprecated -G Ninja -DLIBICAL_DEVMODE_MEMORY_CONSISTENCY=False -DCMAKE_BUILD_TYPE=${{ matrix.configuration }} -DLIBICAL_DEVMODE=True -DLIBICAL_GLIB_BUILD_DOCS=False -DLIBICAL_GLIB=True -DLIBICAL_GOBJECT_INTROSPECTION=False -DLIBICAL_GLIB_VAPI=False -DLIBICAL_BUILD_TESTING_BIGFUZZ=True -DLIBICAL_BUILD_TESTING_LONGRUNNING=True -DLIBICAL_BUILD_VZIC=True
-      - name: Build project
-        run: cmake --build build
-      - name: Test project
-        run: cd build && (ctest --test-dir . || ctest --rerun-failed --output-on-failure)
+        run: ctest --test-dir build
 
   build-macos:
     strategy:
@@ -107,6 +94,7 @@ jobs:
         configuration:
           - Debug
     runs-on: xcode-27
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
       - name: Install dependencies
@@ -115,8 +103,15 @@ jobs:
         run: |
           mkdir build
           #no MSAN available with apple clang
-          cmake -B build "-DCMAKE_PREFIX_PATH=$(brew --prefix icu4c);$(brew --prefix libxml2)" -Wuninitialized -Wunused_cli -Wauthor -Winstall_absolute_destination -Wdeprecated -G Ninja -DLIBICAL_DEVMODE_MEMORY_CONSISTENCY=True -DCMAKE_BUILD_TYPE=${{ matrix.configuration }} -DLIBICAL_DEVMODE=True -DLIBICAL_DEVMODE_UNDEFINED_SANITIZER=True -DLIBICAL_GLIB_BUILD_DOCS=False -DLIBICAL_GLIB=False -DLIBICAL_GOBJECT_INTROSPECTION=False -DLIBICAL_GLIB_VAPI=False -DLIBICAL_BUILD_TESTING_BIGFUZZ=True -DLIBICAL_BUILD_VZIC=True
+          cmake -B build "-DCMAKE_PREFIX_PATH=$(brew --prefix icu4c);$(brew --prefix libxml2)" -Wuninitialized -Wunused_cli -Wauthor -Winstall_absolute_destination -Wdeprecated -G Ninja -DLIBICAL_DEVMODE_MEMORY_CONSISTENCY=True -DCMAKE_BUILD_TYPE=${{ matrix.configuration }} -DLIBICAL_DEVMODE=True -DLIBICAL_DEVMODE_UNDEFINED_SANITIZER=True -DLIBICAL_GLIB_BUILD_DOCS=False -DLIBICAL_GLIB=False -DLIBICAL_GOBJECT_INTROSPECTION=False -DLIBICAL_GLIB_VAPI=False -DLIBICAL_BUILD_TESTING_BIGFUZZ=True -DDART_TESTING_TIMEOUT=300 -DLIBICAL_BUILD_VZIC=True
       - name: Build project
         run: cmake --build build
       - name: Test project
-        run: cd build && (ctest --test-dir . || ctest --rerun-failed --output-on-failure)
+        run: ctest --test-dir build
+      # run the no-sanitizer configuration even if the one above failed
+      - name: Build and test project (no sanitizer)
+        if: ${{ !cancelled() }}
+        run: |
+          cmake -B build-no-sanitizer "-DCMAKE_PREFIX_PATH=$(brew --prefix icu4c);$(brew --prefix libxml2)" -Wuninitialized -Wunused_cli -Wauthor -Winstall_absolute_destination -Wdeprecated -G Ninja -DLIBICAL_DEVMODE_MEMORY_CONSISTENCY=False -DCMAKE_BUILD_TYPE=${{ matrix.configuration }} -DLIBICAL_DEVMODE=True -DLIBICAL_GLIB_BUILD_DOCS=False -DLIBICAL_GLIB=True -DLIBICAL_GOBJECT_INTROSPECTION=False -DLIBICAL_GLIB_VAPI=False -DLIBICAL_BUILD_TESTING_BIGFUZZ=True -DDART_TESTING_TIMEOUT=300 -DLIBICAL_BUILD_TESTING_LONGRUNNING=True -DLIBICAL_BUILD_VZIC=True
+          cmake --build build-no-sanitizer
+          ctest --test-dir build-no-sanitizer
