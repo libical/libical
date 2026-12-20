@@ -30,16 +30,17 @@ DFARS 252.227-7013 or 48 CFR 52.227-19, as applicable.
 
 #include "vcaltmp.h"
 
-VObject* vcsCreateVCal(
-        const char *date_created,
-        const char *location,
-        const char *product_id,
-        const char *time_zone,
-        const char *version
-        )
-    {
+VObject *vcsCreateVCal(
+    const char *date_created,
+    const char *location,
+    const char *product_id,
+    const char *time_zone,
+    const char *version)
+{
     VObject *vcal = newVObject(VCCalProp);
-#define Z(p,v) if (v) (void)addPropValue(vcal,p,v);
+#define Z(p, v) \
+    if (v)      \
+        (void)addPropValue(vcal, p, v);
     Z(VCDCreatedProp, date_created);
     Z(VCLocationProp, location)
     Z(VCProdIdProp, product_id)
@@ -47,151 +48,157 @@ VObject* vcsCreateVCal(
     Z(VCVersionProp, version)
 #undef Z
     return vcal;
-    }
+}
 
-VObject* vcsAddEvent(
-        VObject *vcal,
-        const char *start_date_time,
-        const char *end_date_time,
-        const char *description,
-        const char *summary,
-        const char *categories,
-        const char *classification,
-        const char *status,
-        const char *transparency,
-        const char *uid,
-        const char *url
-        )
-    {
-    VObject *vevent = addProp(vcal,VCEventProp);
-#define Z(p,v) if (v) (void)addPropValue(vevent,p,v);
-    Z(VCDTstartProp,start_date_time);
-    Z(VCDTendProp,end_date_time);
+VObject *vcsAddEvent(
+    VObject *vcal,
+    const char *start_date_time,
+    const char *end_date_time,
+    const char *description,
+    const char *summary,
+    const char *categories,
+    const char *classification,
+    const char *status,
+    const char *transparency,
+    const char *uid,
+    const char *url)
+{
+    VObject *vevent = addProp(vcal, VCEventProp);
+#define Z(p, v) \
+    if (v)      \
+        (void)addPropValue(vevent, p, v);
+    Z(VCDTstartProp, start_date_time);
+    Z(VCDTendProp, end_date_time);
     if (description) {
-        VObject *p = addPropValue(vevent,VCDescriptionProp,description);
-        if (strchr(description,'\n')) {
-            (void)addProp(p,VCQuotedPrintableProp);
+        VObject *p = addPropValue(vevent, VCDescriptionProp, description);
+        if (strchr(description, '\n')) {
+            (void)addProp(p, VCQuotedPrintableProp);
         }
     }
-    Z(VCSummaryProp,summary);
-    Z(VCCategoriesProp,categories);
-    Z(VCClassProp,classification);
-    Z(VCStatusProp,status);
-    Z(VCTranspProp,transparency);
-    Z(VCUniqueStringProp,uid);
-    Z(VCURLProp,url);
+    Z(VCSummaryProp, summary);
+    Z(VCCategoriesProp, categories);
+    Z(VCClassProp, classification);
+    Z(VCStatusProp, status);
+    Z(VCTranspProp, transparency);
+    Z(VCUniqueStringProp, uid);
+    Z(VCURLProp, url);
 #undef Z
     return vevent;
-    }
+}
 
-VObject* vcsAddTodo(
-        VObject *vcal,
-        const char *start_date_time,
-        const char *due_date_time,
-        const char *date_time_complete,
-        const char *description,
-        const char *summary,
-        const char *priority,
-        const char *classification,
-        const char *status,
-        const char *uid,
-        const char *url
-        )
-    {
-    VObject *vtodo = addProp(vcal,VCTodoProp);
-#define Z(p,v) if (v) (void)addPropValue(vtodo,p,v);
-    Z(VCDTstartProp,start_date_time);
-    Z(VCDueProp,due_date_time);
-    Z(VCCompletedProp,date_time_complete);
+VObject *vcsAddTodo(
+    VObject *vcal,
+    const char *start_date_time,
+    const char *due_date_time,
+    const char *date_time_complete,
+    const char *description,
+    const char *summary,
+    const char *priority,
+    const char *classification,
+    const char *status,
+    const char *uid,
+    const char *url)
+{
+    VObject *vtodo = addProp(vcal, VCTodoProp);
+#define Z(p, v) \
+    if (v)      \
+        (void)addPropValue(vtodo, p, v);
+    Z(VCDTstartProp, start_date_time);
+    Z(VCDueProp, due_date_time);
+    Z(VCCompletedProp, date_time_complete);
     if (description) {
-        VObject *p = addPropValue(vtodo,VCDescriptionProp,description);
-        if (strchr(description,'\n')) {
-            (void)addProp(p,VCQuotedPrintableProp);
+        VObject *p = addPropValue(vtodo, VCDescriptionProp, description);
+        if (strchr(description, '\n')) {
+            (void)addProp(p, VCQuotedPrintableProp);
         }
     }
-    Z(VCSummaryProp,summary);
-    Z(VCPriorityProp,priority);
-    Z(VCClassProp,classification);
-    Z(VCStatusProp,status);
-    Z(VCUniqueStringProp,uid);
-    Z(VCURLProp,url);
+    Z(VCSummaryProp, summary);
+    Z(VCPriorityProp, priority);
+    Z(VCClassProp, classification);
+    Z(VCStatusProp, status);
+    Z(VCUniqueStringProp, uid);
+    Z(VCURLProp, url);
 #undef Z
     return vtodo;
-    }
+}
 
-VObject* vcsAddAAlarm(
-        VObject *vevent,
-        const char *run_time,
-        const char *snooze_time,
-        const char *repeat_count,
-        const char *audio_content
-        )
-    {
-    VObject *aalarm= addProp(vevent,VCAAlarmProp);
-#define Z(p,v) if (v) (void)addPropValue(aalarm,p,v);
-    Z(VCRunTimeProp,run_time);
-    Z(VCSnoozeTimeProp,snooze_time);
-    Z(VCRepeatCountProp,repeat_count);
-    Z(VCAudioContentProp,audio_content);
+VObject *vcsAddAAlarm(
+    VObject *vevent,
+    const char *run_time,
+    const char *snooze_time,
+    const char *repeat_count,
+    const char *audio_content)
+{
+    VObject *aalarm = addProp(vevent, VCAAlarmProp);
+#define Z(p, v) \
+    if (v)      \
+        (void)addPropValue(aalarm, p, v);
+    Z(VCRunTimeProp, run_time);
+    Z(VCSnoozeTimeProp, snooze_time);
+    Z(VCRepeatCountProp, repeat_count);
+    Z(VCAudioContentProp, audio_content);
 #undef Z
     return aalarm;
-    }
+}
 
-VObject* vcsAddMAlarm(
-        VObject *vevent,
-        const char *run_time,
-        const char *snooze_time,
-        const char *repeat_count,
-        const char *email_address,
-        const char *note
-        )
-    {
-    VObject *malarm= addProp(vevent,VCMAlarmProp);
-#define Z(p,v) if (v) (void)addPropValue(malarm,p,v);
-    Z(VCRunTimeProp,run_time);
-    Z(VCSnoozeTimeProp,snooze_time);
-    Z(VCRepeatCountProp,repeat_count);
-    Z(VCEmailAddressProp,email_address);
-    Z(VCNoteProp,note);
+VObject *vcsAddMAlarm(
+    VObject *vevent,
+    const char *run_time,
+    const char *snooze_time,
+    const char *repeat_count,
+    const char *email_address,
+    const char *note)
+{
+    VObject *malarm = addProp(vevent, VCMAlarmProp);
+#define Z(p, v) \
+    if (v)      \
+        (void)addPropValue(malarm, p, v);
+    Z(VCRunTimeProp, run_time);
+    Z(VCSnoozeTimeProp, snooze_time);
+    Z(VCRepeatCountProp, repeat_count);
+    Z(VCEmailAddressProp, email_address);
+    Z(VCNoteProp, note);
 #undef Z
     return malarm;
-    }
+}
 
-VObject* vcsAddDAlarm(
-        VObject *vevent,
-        const char *run_time,
-        const char *snooze_time,
-        const char *repeat_count,
-        const char *display_string
-        )
-    {
-    VObject *dalarm= addProp(vevent,VCDAlarmProp);
-#define Z(p,v) if (v) (void)addPropValue(dalarm,p,v);
-    Z(VCRunTimeProp,run_time);
-    Z(VCSnoozeTimeProp,snooze_time);
-    Z(VCRepeatCountProp,repeat_count);
-    Z(VCDisplayStringProp,display_string);
+VObject *vcsAddDAlarm(
+    VObject *vevent,
+    const char *run_time,
+    const char *snooze_time,
+    const char *repeat_count,
+    const char *display_string)
+{
+    VObject *dalarm = addProp(vevent, VCDAlarmProp);
+#define Z(p, v) \
+    if (v)      \
+        (void)addPropValue(dalarm, p, v);
+    Z(VCRunTimeProp, run_time);
+    Z(VCSnoozeTimeProp, snooze_time);
+    Z(VCRepeatCountProp, repeat_count);
+    Z(VCDisplayStringProp, display_string);
 #undef Z
     return dalarm;
-    }
+}
 
-VObject* vcsAddPAlarm(
-        VObject *vevent,
-        const char *run_time,
-        const char *snooze_time,
-        const char *repeat_count,
-        const char *procedure_name
-        )
-    {
-    VObject *palarm= addProp(vevent,VCPAlarmProp);
-#define Z(p,v) if (v) (void)addPropValue(palarm,p,v);
-    Z(VCRunTimeProp,run_time);
-    Z(VCSnoozeTimeProp,snooze_time);
-    Z(VCRepeatCountProp,repeat_count);
-    Z(VCProcedureNameProp,procedure_name);
+VObject *vcsAddPAlarm(
+    VObject *vevent,
+    const char *run_time,
+    const char *snooze_time,
+    const char *repeat_count,
+    const char *procedure_name)
+{
+    VObject *palarm = addProp(vevent, VCPAlarmProp);
+#define Z(p, v) \
+    if (v)      \
+        (void)addPropValue(palarm, p, v);
+    Z(VCRunTimeProp, run_time);
+    Z(VCSnoozeTimeProp, snooze_time);
+    Z(VCRepeatCountProp, repeat_count);
+    Z(VCProcedureNameProp, procedure_name);
 #undef Z
     return palarm;
-    }
+}
 
 #ifdef _TEST
 
@@ -229,15 +236,15 @@ END:VTODO
 END:VCALENDAR
 */
 
-void testVcalAPIs() {
+void testVcalAPIs()
+{
     FILE *fp;
     VObject *vcal = vcsCreateVCal(
         "19960523T100522",
         "37.24,-17.87",
         "-//Frank Dawson/Hand Crafted In North Carolina//NONSGML Made By Hand//EN",
         0,
-        "0.3"
-        );
+        "0.3");
 
     VObject *vevent = vcsAddEvent(
         vcal,
@@ -250,15 +257,14 @@ void testVcalAPIs() {
         "CONFIRMED",
         "19960523T100522-4000F100582713-009251",
         "https://www.ibm.com/raleigh/fdawson/~c:\\or2\\orgfiles\\versit.or2",
-        0
-        );
+        0);
 
     vcsAddDAlarm(vevent, "19960523T114500", "5", "3",
-            "Your Telecon Starts At Noon!!!");
+                 "Your Telecon Starts At Noon!!!");
     vcsAddMAlarm(vevent, "19960522T120000", 0, 0, "fdawson@raleigh.ibm.com",
-            "Remember 05/23 Noon Telecon!!!");
-    vcsAddPAlarm(vevent, "19960523T115500", 0 ,0,
-            "c:\\or2\\organize.exe c:\\or2\\orgfiles\\versit.or2");
+                 "Remember 05/23 Noon Telecon!!!");
+    vcsAddPAlarm(vevent, "19960523T115500", 0, 0,
+                 "c:\\or2\\organize.exe c:\\or2\\orgfiles\\versit.or2");
 
     addPropValue(vevent, "X-LDC-OR2-OLE", "c:\\temp\\agenda.doc");
 
@@ -273,8 +279,7 @@ void testVcalAPIs() {
         0,
         0,
         0,
-        0
-        );
+        0);
 
     /* now do something to the resulting VObject */
     /* pretty print on stdout for fun */
@@ -286,17 +291,17 @@ void testVcalAPIs() {
     fp = fopen(OUTFILE, "w");
     if (fp) {
         /* write it in text form */
-        writeVObject(fp,vcal);
+        writeVObject(fp, vcal);
         fclose(fp);
-        }
-    else {
+    } else {
         printf("open output file '%s' failed\n", OUTFILE);
-        }
     }
+}
 
-void main() {
+void main()
+{
     testVcalAPIs();
-    }
+}
 
 #endif
 
