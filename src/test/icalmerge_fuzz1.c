@@ -67,12 +67,24 @@ int main(int argc, const char *argv[])
         free(data);
         return 1;
     }
+
+    int status = 0;
     icalcomponent *c1 = icalcomponent_new_from_string(data);
-    icalcomponent *c2 = icalcomponent_clone(c1);
-    icalcomponent_merge_component(c1, c2);
-    icalcomponent_free(c1);
-    //icalcomponent_free(c2);
+    if (c1) {
+        icalcomponent *c2 = icalcomponent_clone(c1);
+        if (c2) {
+            icalcomponent_merge_component(c1, c2);
+            icalcomponent_free(c1);
+            //icalcomponent_free(c2);
+        } else {
+            fprintf(stderr, "Error: Unable to clone the component\n");
+            status = 1;
+        }
+    } else {
+        fprintf(stderr, "Error: unable to create a component from the data\n");
+        status = 1;
+    }
 
     free(data);
-    return 0;
+    return status;
 }
