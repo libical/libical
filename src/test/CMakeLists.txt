@@ -129,6 +129,9 @@ if(LIBICAL_GLIB AND LIBICAL_GOBJECT_INTROSPECTION)
   add_subdirectory(libical-glib)
 endif()
 
+########## libicalvcal tests #########
+add_subdirectory(libicalvcal)
+
 ########## libicalvcard tests #########
 add_subdirectory(libicalvcard)
 
@@ -189,11 +192,6 @@ if(CMAKE_USE_PTHREADS_INIT)
   set(icaltm_test_SRCS icaltm_test.c)
   testme(icaltm_test "${icaltm_test_SRCS}")
 endif()
-
-########### next target ###############
-
-set(testvcal_SRCS testvcal.c)
-testme(testvcal "${testvcal_SRCS}")
 
 ########### next target ###############
 
