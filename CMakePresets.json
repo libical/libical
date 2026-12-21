@@ -57,6 +57,118 @@
             "cacheVariables": {
                 "CMAKE_BUILD_TYPE": "Release"
             }
+        },
+        {
+            "name": "ci",
+            "hidden": true,
+            "inherits": "dev",
+            "description": "Shared settings for the GitHub Actions builds. CTest stops a hung test after 5 minutes instead of 25",
+            "cacheVariables": {
+                "LIBICAL_BUILD_TESTING_BIGFUZZ": "True",
+                "LIBICAL_JAVA_BINDINGS": "False",
+                "DART_TESTING_TIMEOUT": "300"
+            }
+        },
+        {
+            "name": "no-glib",
+            "hidden": true,
+            "description": "Turns off libical-glib and everything that depends on it",
+            "cacheVariables": {
+                "LIBICAL_GLIB": "False",
+                "LIBICAL_GOBJECT_INTROSPECTION": "False",
+                "LIBICAL_GLIB_VAPI": "False",
+                "LIBICAL_GLIB_BUILD_DOCS": "False"
+            }
+        },
+        {
+            "name": "ci-windows",
+            "inherits": [
+                "ci",
+                "no-glib"
+            ],
+            "description": "CI: Windows with MSVC",
+            "cacheVariables": {
+                "LIBICAL_DEVMODE_MEMORY_CONSISTENCY": "True",
+                "LIBICAL_BUILD_TESTING_LONGRUNNING": "True"
+            }
+        },
+        {
+            "name": "ci-ubuntu-sanitizers",
+            "inherits": [
+                "ci",
+                "no-glib"
+            ],
+            "description": "CI: Linux with the address, leak and undefined behavior sanitizers",
+            "cacheVariables": {
+                "LIBICAL_DEVMODE_MEMORY_CONSISTENCY": "True",
+                "LIBICAL_DEVMODE_ADDRESS_SANITIZER": "True",
+                "LIBICAL_DEVMODE_LEAK_SANITIZER": "True",
+                "LIBICAL_DEVMODE_UNDEFINED_SANITIZER": "True",
+                "LIBICAL_BUILD_TESTING_LONGRUNNING": "True"
+            }
+        },
+        {
+            "name": "ci-ubuntu-glib",
+            "inherits": "ci",
+            "description": "CI: Linux with GLib, GObject introspection, Vala and docs",
+            "cacheVariables": {
+                "LIBICAL_GLIB_VAPI": "True",
+                "LIBICAL_BUILD_TESTING_LONGRUNNING": "True",
+                "LIBICAL_BUILD_VZIC": "True"
+            }
+        },
+        {
+            "name": "ci-ubuntu-msan",
+            "inherits": [
+                "ci",
+                "no-glib"
+            ],
+            "description": "CI: Linux with the memory sanitizer, without ICU",
+            "cacheVariables": {
+                "LIBICAL_DEVMODE_MEMORY_SANITIZER": "True",
+                "CMAKE_DISABLE_FIND_PACKAGE_ICU": "True",
+                "CMAKE_DISABLE_FIND_PACKAGE_BerkeleyDB": "True",
+                "LIBICAL_CXX_BINDINGS": "False",
+                "LIBICAL_BUILD_DOCS": "False"
+            }
+        },
+        {
+            "name": "ci-ubuntu-static",
+            "inherits": [
+                "ci",
+                "no-glib"
+            ],
+            "description": "CI: Linux with static libraries",
+            "cacheVariables": {
+                "LIBICAL_STATIC": "True",
+                "LIBICAL_BUILD_DOCS": "False",
+                "LIBICAL_BUILD_VZIC": "True"
+            }
+        },
+        {
+            "name": "ci-macos-sanitizer",
+            "inherits": [
+                "ci",
+                "no-glib"
+            ],
+            "description": "CI: macOS with the undefined behavior sanitizer and builtin timezone data",
+            "cacheVariables": {
+                "LIBICAL_DEVMODE_MEMORY_CONSISTENCY": "True",
+                "LIBICAL_DEVMODE_UNDEFINED_SANITIZER": "True",
+                "LIBICAL_BUILD_VZIC": "True",
+                "LIBICAL_ENABLE_BUILTIN_TZDATA": "True"
+            }
+        },
+        {
+            "name": "ci-macos",
+            "inherits": "ci",
+            "description": "CI: macOS with GLib",
+            "cacheVariables": {
+                "LIBICAL_GOBJECT_INTROSPECTION": "False",
+                "LIBICAL_GLIB_BUILD_DOCS": "False",
+                "LIBICAL_BUILD_TESTING_LONGRUNNING": "True",
+                "LIBICAL_BUILD_VZIC": "True"
+            }
         }
     ],
     "buildPresets": [
