@@ -9,30 +9,88 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
   cancel-in-progress: true
 env:
-  COMMON_ARGS:
   CTEST_OUTPUT_ON_FAILURE: 1
   CTEST_PARALLEL_LEVEL: 4
 jobs:
   build-windows:
-    strategy:
-      matrix:
-        configuration:
-          - Debug
-    runs-on: windows-2022
+    runs-on: windows-2025
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
       - uses: ilammy/msvc-dev-cmd@v1
-        with:
-          vsversion: 2022
       - name: Configure project
-        run: |
-          mkdir build
-          # the vcpkg build is very slow. we keep it here as a comment for future reference
-          # cmake -B build --warn-uninitialized -G Ninja "-DCMAKE_TOOLCHAIN_FILE=%VCPKG_ROOT%\scripts\buildsystems\vcpkg.cmake" -DLIBICAL_DEVMODE_MEMORY_CONSISTENCY=True -DCMAKE_BUILD_TYPE=${{ matrix.configuration }} -DLIBICAL_DEVMODE=True -DLIBICAL_ENABLE_BUILTIN_TZDATA=True -DLIBICAL_BUILD_TESTING_BIGFUZZ=True -DLIBICAL_GLIB=False -DLIBICAL_GOBJECT_INTROSPECTION=False -DLIBICAL_GLIB_VAPI=False -DLIBICAL_GLIB_CHECK_API_FILES=False -DLIBICAL_GLIB_BUILD_DOCS=False -DLIBICAL_BUILD_TESTING_LONGRUNNING=True
-          # the non-vcpkg build is fast
-          cmake -B build --warn-uninitialized -Werror=dev -G Ninja -DLIBICAL_DEVMODE_MEMORY_CONSISTENCY=True -DCMAKE_BUILD_TYPE=${{ matrix.configuration }} -DLIBICAL_DEVMODE=True -DLIBICAL_ENABLE_BUILTIN_TZDATA=True  -DLIBICAL_GLIB_BUILD_DOCS=False -DLIBICAL_GLIB=False -DLIBICAL_GOBJECT_INTROSPECTION=False -DLIBICAL_GLIB_VAPI=False -DLIBICAL_BUILD_TESTING_BIGFUZZ=True -DDART_TESTING_TIMEOUT=300 -DLIBICAL_BUILD_TESTING_LONGRUNNING=True
+        run: cmake --preset ci-windows -B build
         shell: cmd
+      - name: Build project
+        run: cmake --build build
+        shell: cmd
+      - name: Test project
+        run: ctest --test-dir build
+        shell: cmd
+
+  build-windows-vcpkg:
+    runs-on: windows-2025
+    # a run without cached packages builds ICU and the other dependencies from source
+    timeout-minutes: 60
+    env:
+      VCPKG_BINARY_SOURCES: clear;files,${{ github.workspace }}\vcpkg-cache,readwrite
+    steps:
+      - uses: actions/checkout@v7
+      - name: Read the vcpkg baseline and runner image
+        id: info
+        shell: pwsh
+        run: |
+          $baseline = (Get-Content vcpkg.json | ConvertFrom-Json).'builtin-baseline'
+          "baseline=$baseline" >> $env:GITHUB_OUTPUT
+          "image=$env:ImageOS-$env:ImageVersion" >> $env:GITHUB_OUTPUT
+      - name: Check out vcpkg at the baseline
+        uses: actions/checkout@v7
+        with:
+          repository: microsoft/vcpkg
+          ref: ${{ steps.info.outputs.baseline }}
+          path: vcpkg
+      - name: Bootstrap vcpkg
+        run: vcpkg\bootstrap-vcpkg.bat -disableMetrics
+        shell: cmd
+      # vcpkg rebuilds only the packages whose inputs changed, so a cache from an older
+      # runner image or manifest is still useful
+      - name: Restore vcpkg packages
+        id: restore
+        uses: actions/cache/restore@v6
+        with:
+          path: vcpkg-cache
+          key: vcpkg-x64-windows-${{ steps.info.outputs.image }}-${{ hashFiles('vcpkg.json') }}
+          restore-keys: vcpkg-x64-windows-
+      - uses: ilammy/msvc-dev-cmd@v1
+      - name: Configure project
+        id: configure
+        run: |
+          if not exist vcpkg-cache mkdir vcpkg-cache
+          rem msvc-dev-cmd points VCPKG_ROOT at Visual Studio's own vcpkg
+          set VCPKG_ROOT=%GITHUB_WORKSPACE%\vcpkg
+          cmake --preset ci-windows-vcpkg -B build
+        shell: cmd
+      # keep only the packages this build used, so stale ones don't pile up in the cache
+      - name: Drop unused vcpkg packages
+        if: ${{ steps.configure.outcome == 'success' && steps.restore.outputs.cache-hit != 'true' }}
+        shell: pwsh
+        run: |
+          # vcpkg records installed packages in status, plus updates\* until it merges them
+          $db = @('build\vcpkg_installed\vcpkg\status') + @(Get-ChildItem build\vcpkg_installed\vcpkg\updates -File -ErrorAction SilentlyContinue | ForEach-Object FullName)
+          $used = Select-String -Path $db -Pattern '^Abi: (\w+)' |
+            ForEach-Object { $_.Matches[0].Groups[1].Value }
+          if (-not $used) { Write-Output "No package hashes found; keeping the whole cache"; exit 0 }
+          $unused = Get-ChildItem vcpkg-cache -Recurse -Filter *.zip | Where-Object { $used -notcontains $_.BaseName }
+          Write-Output "Using $($used.Count) packages; dropping $(@($unused).Count) unused"
+          $unused | Remove-Item
+      # save right after vcpkg builds the packages, so a later failure doesn't lose them;
+      # a failed configure may have built only some, and saving those would claim the key
+      - name: Save vcpkg packages
+        if: ${{ steps.configure.outcome == 'success' && steps.restore.outputs.cache-hit != 'true' }}
+        uses: actions/cache/save@v6
+        with:
+          path: vcpkg-cache
+          key: ${{ steps.restore.outputs.cache-primary-key }}
       - name: Build project
         run: cmake --build build
         shell: cmd
@@ -42,57 +100,45 @@ jobs:
 
   build-ubuntu:
     strategy:
+      fail-fast: false
       matrix:
-        configuration:
-          - Debug
-    runs-on: ubuntu-22.04
-    timeout-minutes: 20
+        include:
+          - preset: ci-ubuntu-sanitizers
+            cc: clang
+            cxx: clang++
+            packages: libdb-dev libicu-dev
+          - preset: ci-ubuntu-glib
+            cc: gcc
+            cxx: g++
+            packages: libdb-dev libicu-dev xml-core gobject-introspection libgirepository1.0-dev valac gi-docgen
+          - preset: ci-ubuntu-msan
+            cc: clang
+            cxx: clang++
+          - preset: ci-ubuntu-static
+            cc: gcc
+            cxx: g++
+            packages: libdb-dev libicu-dev libglib2.0-dev
+    name: build-ubuntu (${{ matrix.preset }})
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
     env:
-      #ASAN_OPTIONS: detect_leaks=0 # breaks LEAK_SANITIZE
-      CC: clang
-      CXX: clang++
+      CC: ${{ matrix.cc }}
+      CXX: ${{ matrix.cxx }}
     steps:
       - uses: actions/checkout@v7
       - name: Install dependencies
+        if: ${{ matrix.packages }}
         run: |
           sudo apt update
-          sudo apt-get -y install libdb-dev cmake ninja-build
+          sudo apt-get -y install ${{ matrix.packages }} cmake ninja-build
       - name: Configure project
-        run: |
-          mkdir build
-          cmake -B build --warn-uninitialized -Werror=dev -G Ninja -DLIBICAL_DEVMODE_MEMORY_CONSISTENCY=True -DLIBICAL_DEVMODE_ADDRESS_SANITIZER=True -DLIBICAL_DEVMODE_LEAK_SANITIZER=True -DLIBICAL_DEVMODE_UNDEFINED_SANITIZER=True -DCMAKE_BUILD_TYPE=${{ matrix.configuration }} -DLIBICAL_DEVMODE=True -DLIBICAL_GLIB_BUILD_DOCS=False -DLIBICAL_GLIB=False -DLIBICAL_GOBJECT_INTROSPECTION=False -DLIBICAL_GLIB_VAPI=False -DLIBICAL_GLIB_CHECK_API_FILES=False -DLIBICAL_BUILD_TESTING_BIGFUZZ=True -DDART_TESTING_TIMEOUT=300 -DLIBICAL_BUILD_TESTING_LONGRUNNING=True -DLIBICAL_BUILD_VZIC=False -DLIBICAL_JAVA_BINDINGS=False
-      - name: Build project
-        run: cmake --build build
-      - name: Test project
-        run: ctest --test-dir build
-
-  build-ubuntu-no-sanitizer:
-    strategy:
-      matrix:
-        configuration:
-          - Debug
-    runs-on: ubuntu-22.04
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@v7
-      - name: Install dependencies
-        run: |
-          sudo apt update
-          sudo apt-get -y install python3-pip xml-core libdb-dev gobject-introspection libgirepository1.0-dev valac cmake ninja-build && pip3 install --user gi-docgen
-      - name: Configure project
-        run: |
-          mkdir build
-          cmake -B build --warn-uninitialized -Werror=dev -G Ninja -DCMAKE_BUILD_TYPE=${{ matrix.configuration }} -DLIBICAL_DEVMODE=True -DLIBICAL_GLIB_BUILD_DOCS=True -DLIBICAL_GLIB=True -DLIBICAL_GOBJECT_INTROSPECTION=True -DLIBICAL_GLIB_VAPI=True -DLIBICAL_GLIB_CHECK_API_FILES=True -DLIBICAL_BUILD_TESTING_BIGFUZZ=True -DDART_TESTING_TIMEOUT=300  -DLIBICAL_BUILD_TESTING_LONGRUNNING=True -DLIBICAL_BUILD_VZIC=True -DLIBICAL_JAVA_BINDINGS=False
+        run: cmake --preset ${{ matrix.preset }} -B build
       - name: Build project
         run: cmake --build build
       - name: Test project
         run: ctest --test-dir build
 
   build-macos:
-    strategy:
-      matrix:
-        configuration:
-          - Debug
     runs-on: xcode-27
     timeout-minutes: 30
     steps:
@@ -101,9 +147,8 @@ jobs:
         run: brew install pkg-config ninja glib libxml2 icu4c libiconv berkeley-db
       - name: Configure project
         run: |
-          mkdir build
           #no MSAN available with apple clang
-          cmake -B build "-DCMAKE_PREFIX_PATH=$(brew --prefix icu4c);$(brew --prefix libxml2)" -Wuninitialized -Wunused_cli -Wauthor -Winstall_absolute_destination -Wdeprecated -G Ninja -DLIBICAL_DEVMODE_MEMORY_CONSISTENCY=True -DCMAKE_BUILD_TYPE=${{ matrix.configuration }} -DLIBICAL_DEVMODE=True -DLIBICAL_DEVMODE_UNDEFINED_SANITIZER=True -DLIBICAL_GLIB_BUILD_DOCS=False -DLIBICAL_GLIB=False -DLIBICAL_GOBJECT_INTROSPECTION=False -DLIBICAL_GLIB_VAPI=False -DLIBICAL_BUILD_TESTING_BIGFUZZ=True -DDART_TESTING_TIMEOUT=300 -DLIBICAL_BUILD_VZIC=True
+          cmake --preset ci-macos-sanitizer -B build "-DCMAKE_PREFIX_PATH=$(brew --prefix icu4c);$(brew --prefix libxml2)"
       - name: Build project
         run: cmake --build build
       - name: Test project
@@ -112,6 +157,6 @@ jobs:
       - name: Build and test project (no sanitizer)
         if: ${{ !cancelled() }}
         run: |
-          cmake -B build-no-sanitizer "-DCMAKE_PREFIX_PATH=$(brew --prefix icu4c);$(brew --prefix libxml2)" -Wuninitialized -Wunused_cli -Wauthor -Winstall_absolute_destination -Wdeprecated -G Ninja -DLIBICAL_DEVMODE_MEMORY_CONSISTENCY=False -DCMAKE_BUILD_TYPE=${{ matrix.configuration }} -DLIBICAL_DEVMODE=True -DLIBICAL_GLIB_BUILD_DOCS=False -DLIBICAL_GLIB=True -DLIBICAL_GOBJECT_INTROSPECTION=False -DLIBICAL_GLIB_VAPI=False -DLIBICAL_BUILD_TESTING_BIGFUZZ=True -DDART_TESTING_TIMEOUT=300 -DLIBICAL_BUILD_TESTING_LONGRUNNING=True -DLIBICAL_BUILD_VZIC=True
+          cmake --preset ci-macos -B build-no-sanitizer "-DCMAKE_PREFIX_PATH=$(brew --prefix icu4c);$(brew --prefix libxml2)"
           cmake --build build-no-sanitizer
           ctest --test-dir build-no-sanitizer
