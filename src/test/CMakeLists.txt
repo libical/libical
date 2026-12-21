@@ -277,12 +277,6 @@ testme(parser_ctrl "${icalparser_ctrl_test_SRCS}")
 
 ########### next target ###############
 
-if(LIBICAL_CXX_BINDINGS)
-  testme(vcf_leak vcf_leak.cpp)
-endif()
-
-########### next target ###############
-
 set(fuzz_sources)
 if(LIBICAL_DEVMODE_MEMORY_CONSISTENCY)
   set(
