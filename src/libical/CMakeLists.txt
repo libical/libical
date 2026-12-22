@@ -35,10 +35,8 @@ set(
   ${PROJECT_SOURCE_DIR}/design-data/ical-value-types.csv
 )
 
-add_custom_target(
-  icalderivedpropertyH
-  ALL
-  BYPRODUCTS
+add_custom_command(
+  OUTPUT
     ${PROJECT_BINARY_DIR}/src/libical/icalderivedproperty.h
   COMMAND
     ${PERL_EXECUTABLE} -I ${ICALSCRIPTS} ${ICALSCRIPTS}/mkderivedproperties.pl -i
@@ -51,10 +49,8 @@ add_custom_target(
 )
 list(APPEND BUILT_HEADERS ${PROJECT_BINARY_DIR}/src/libical/icalderivedproperty.h)
 
-add_custom_target(
-  icalderivedpropertyC
-  ALL
-  BYPRODUCTS
+add_custom_command(
+  OUTPUT
     ${PROJECT_BINARY_DIR}/src/libical/icalderivedproperty.c
   COMMAND
     ${PERL_EXECUTABLE} -I${ICALSCRIPTS} ${ICALSCRIPTS}/mkderivedproperties.pl -i
@@ -73,10 +69,8 @@ set(
   ${PROJECT_SOURCE_DIR}/design-data/ical-parameters.csv
 )
 
-add_custom_target(
-  icalderivedparameterH
-  ALL
-  BYPRODUCTS
+add_custom_command(
+  OUTPUT
     ${PROJECT_BINARY_DIR}/src/libical/icalderivedparameter.h
   COMMAND
     ${PERL_EXECUTABLE} -I ${ICALSCRIPTS} ${ICALSCRIPTS}/mkderivedparameters.pl -i
@@ -89,10 +83,8 @@ add_custom_target(
 )
 list(APPEND BUILT_HEADERS ${PROJECT_BINARY_DIR}/src/libical/icalderivedparameter.h)
 
-add_custom_target(
-  icalderivedparameterC
-  ALL
-  BYPRODUCTS
+add_custom_command(
+  OUTPUT
     ${PROJECT_BINARY_DIR}/src/libical/icalderivedparameter.c
   COMMAND
     ${PERL_EXECUTABLE} -I ${ICALSCRIPTS} ${ICALSCRIPTS}/mkderivedparameters.pl -i
@@ -111,10 +103,8 @@ set(
   ${PROJECT_SOURCE_DIR}/design-data/ical-restrictions.csv
 )
 
-add_custom_target(
-  icalrestrictionC
-  ALL
-  BYPRODUCTS
+add_custom_command(
+  OUTPUT
     ${PROJECT_BINARY_DIR}/src/libical/icalrestriction.c
   COMMAND
     ${PERL_EXECUTABLE} -I ${ICALSCRIPTS} ${ICALSCRIPTS}/mkrestrictiontable.pl -i
@@ -133,10 +123,8 @@ set(
   ${PROJECT_SOURCE_DIR}/design-data/ical-value-types.csv
 )
 
-add_custom_target(
-  icalderivedvalueH
-  ALL
-  BYPRODUCTS
+add_custom_command(
+  OUTPUT
     ${PROJECT_BINARY_DIR}/src/libical/icalderivedvalue.h
   COMMAND
     ${PERL_EXECUTABLE} -I${ICALSCRIPTS} ${ICALSCRIPTS}/mkderivedvalues.pl -i
@@ -149,10 +137,8 @@ add_custom_target(
 )
 list(APPEND BUILT_HEADERS ${PROJECT_BINARY_DIR}/src/libical/icalderivedvalue.h)
 
-add_custom_target(
-  icalderivedvalueC
-  ALL
-  BYPRODUCTS
+add_custom_command(
+  OUTPUT
     ${PROJECT_BINARY_DIR}/src/libical/icalderivedvalue.c
   COMMAND
     ${PERL_EXECUTABLE} -I${ICALSCRIPTS} ${ICALSCRIPTS}/mkderivedvalues.pl -i
@@ -461,18 +447,13 @@ if(LIBICAL_CXX_BINDINGS)
   )
 endif()
 if(CMAKE_VERSION VERSION_GREATER_EQUAL "4.5.0")
+  add_custom_target(ical_built_headers DEPENDS BUILT_HEADERS)
   install(
     FILES
       ${ICAL_PUBLIC_HEADERS}
     DESTINATION ${INCLUDE_INSTALL_DIR}/libical
     BUILD_DEPENDS
-    icalderivedpropertyH
-    icalderivedpropertyC
-    icalderivedparameterH
-    icalderivedparameterC
-    icalderivedvalueH
-    icalderivedvalueC
-    icalrestrictionC
+    ical_built_headers
   )
 else()
   install(FILES ${ICAL_PUBLIC_HEADERS} DESTINATION ${INCLUDE_INSTALL_DIR}/libical)
