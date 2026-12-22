@@ -94,10 +94,8 @@ macro(gir_add_introspections introspections_girs)
     # Reuse the LIBTOOL variable from by automake if it's set
     set(_gir_libtool "--no-libtool")
 
-    add_custom_target(
-      ${gir}-target
-      ALL
-      BYPRODUCTS
+    add_custom_command(
+      OUTPUT
         ${gir}
       COMMAND
         ${GObjectIntrospection_SCANNER} ${GObjectIntrospection_SCANNER_ARGS} --namespace=${_gir_namespace}
@@ -113,6 +111,7 @@ macro(gir_add_introspections introspections_girs)
     )
     list(APPEND _gir_girs ${CMAKE_CURRENT_BINARY_DIR}/${gir})
     if(CMAKE_VERSION VERSION_GREATER_EQUAL "4.5.0")
+      add_custom_target(${gir}-target DEPENDS ${gir})
       install(
         FILES
           ${CMAKE_CURRENT_BINARY_DIR}/${gir}
