@@ -28,10 +28,8 @@ set(
   ${PROJECT_SOURCE_DIR}/design-data/vcard-value-types.csv
 )
 
-add_custom_target(
-  vcardderivedpropertyH
-  ALL
-  BYPRODUCTS
+add_custom_command(
+  OUTPUT
     ${PROJECT_BINARY_DIR}/src/libicalvcard/vcardderivedproperty.h
   COMMAND
     ${PERL_EXECUTABLE} -I ${ICALSCRIPTS} ${ICALSCRIPTS}/mkderivedproperties.pl -v -i
@@ -45,10 +43,8 @@ add_custom_target(
 )
 list(APPEND BUILT_HEADERS ${PROJECT_BINARY_DIR}/src/libicalvcard/vcardderivedproperty.h)
 
-add_custom_target(
-  vcardderivedpropertyC
-  ALL
-  BYPRODUCTS
+add_custom_command(
+  OUTPUT
     ${PROJECT_BINARY_DIR}/src/libicalvcard/vcardderivedproperty.c
   COMMAND
     ${PERL_EXECUTABLE} -I${ICALSCRIPTS} ${ICALSCRIPTS}/mkderivedproperties.pl -v -i
@@ -68,10 +64,8 @@ set(
   ${PROJECT_SOURCE_DIR}/design-data/vcard-parameters.csv
 )
 
-add_custom_target(
-  vcardderivedparameterH
-  ALL
-  BYPRODUCTS
+add_custom_command(
+  OUTPUT
     ${PROJECT_BINARY_DIR}/src/libicalvcard/vcardderivedparameter.h
   COMMAND
     ${PERL_EXECUTABLE} -I ${ICALSCRIPTS} ${ICALSCRIPTS}/mkderivedparameters.pl -v -i
@@ -85,10 +79,8 @@ add_custom_target(
 )
 list(APPEND BUILT_HEADERS ${PROJECT_BINARY_DIR}/src/libicalvcard/vcardderivedparameter.h)
 
-add_custom_target(
-  vcardderivedparameterC
-  ALL
-  BYPRODUCTS
+add_custom_command(
+  OUTPUT
     ${PROJECT_BINARY_DIR}/src/libicalvcard/vcardderivedparameter.c
   COMMAND
     ${PERL_EXECUTABLE} -I ${ICALSCRIPTS} ${ICALSCRIPTS}/mkderivedparameters.pl -v -i
@@ -108,10 +100,8 @@ set(
   ${PROJECT_SOURCE_DIR}/design-data/vcard-restrictions.csv
 )
 
-add_custom_target(
-  vcardrestrictionC
-  ALL
-  BYPRODUCTS
+add_custom_command(
+  OUTPUT
     ${PROJECT_BINARY_DIR}/src/libicalvcard/vcardrestriction.c
   COMMAND
     ${PERL_EXECUTABLE} -I ${ICALSCRIPTS} ${ICALSCRIPTS}/mkrestrictiontable.pl -v -i
@@ -130,10 +120,8 @@ set(
   ${PROJECT_SOURCE_DIR}/design-data/vcard-value-types.csv
 )
 
-add_custom_target(
-  vcardderivedvalueH
-  ALL
-  BYPRODUCTS
+add_custom_command(
+  OUTPUT
     ${PROJECT_BINARY_DIR}/src/libicalvcard/vcardderivedvalue.h
   COMMAND
     ${PERL_EXECUTABLE} -I${ICALSCRIPTS} ${ICALSCRIPTS}/mkderivedvalues.pl -v -i
@@ -146,10 +134,8 @@ add_custom_target(
 )
 list(APPEND BUILT_HEADERS ${PROJECT_BINARY_DIR}/src/libicalvcard/vcardderivedvalue.h)
 
-add_custom_target(
-  vcardderivedvalueC
-  ALL
-  BYPRODUCTS
+add_custom_command(
+  OUTPUT
     ${PROJECT_BINARY_DIR}/src/libicalvcard/vcardderivedvalue.c
   COMMAND
     ${PERL_EXECUTABLE} -I${ICALSCRIPTS} ${ICALSCRIPTS}/mkderivedvalues.pl -v -i
@@ -289,18 +275,13 @@ set(
   vcardvalue.h
 )
 if(CMAKE_VERSION VERSION_GREATER_EQUAL "4.5.0")
+  add_custom_target(icalvcard_built_headers DEPENDS BUILT_HEADERS)
   install(
     FILES
       ${VCARD_PUBLIC_HEADERS}
     DESTINATION ${INCLUDE_INSTALL_DIR}/libical
     BUILD_DEPENDS
-    vcardderivedpropertyH
-    vcardderivedpropertyC
-    vcardderivedparameterH
-    vcardderivedparameterC
-    vcardderivedvalueH
-    vcardderivedvalueC
-    vcardrestrictionC
+    icalvcard_built_headers
   )
 else()
   install(FILES ${VCARD_PUBLIC_HEADERS} DESTINATION ${INCLUDE_INSTALL_DIR}/libical)
