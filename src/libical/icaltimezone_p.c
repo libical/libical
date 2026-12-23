@@ -117,7 +117,7 @@ static long long int decode64(const void *ptr)
  * while the read loops still iterate over the huge size_t count.
  * ttisstdcnt/ttisgmtcnt index into the types array, so they must not
  * exceed typecnt either. */
-static int decode_tzif_counts(const tzinfo *header,
+static bool decode_tzif_counts(const tzinfo *header,
                               size_t *num_isgmt, size_t *num_leaps,
                               size_t *num_chars, size_t *num_trans,
                               size_t *num_isstd, size_t *num_types)
@@ -131,7 +131,7 @@ static int decode_tzif_counts(const tzinfo *header,
 
     if (isgmt < 0 || leaps < 0 || chars < 0 || trans < 0 || isstd < 0 ||
         types < 0 || isstd > types || isgmt > types) {
-        return 0;
+        return false;
     }
 
     *num_isgmt = (size_t)isgmt;
@@ -140,7 +140,7 @@ static int decode_tzif_counts(const tzinfo *header,
     *num_trans = (size_t)trans;
     *num_isstd = (size_t)isstd;
     *num_types = (size_t)types;
-    return 1;
+    return true;
 }
 
 static char *zname_from_stridx(char *str, size_t len_str, size_t idx)
