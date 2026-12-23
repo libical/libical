@@ -43,9 +43,6 @@ enum datatype
     DT_IGNORE
 };
 
-/* nesting nesting_depth counter */
-static int nesting_depth = 0;
-
 /* The indices must match between the strings and the codes. */
 static const char weekdays[][3] = {"SU", "MO", "TU", "WE", "TH", "FR", "SA"};
 
@@ -147,7 +144,7 @@ static void convert_floating_time_to_utc(struct icaltimetype *itt)
 }
 
 static bool icalvcal_traverse_objects(VObject *,
-                                      icalcomponent *, icalproperty *, icalvcal_defaults *);
+                                      icalcomponent *, icalproperty *, icalvcal_defaults *, int *);
 
 icalcomponent *icalvcal_convert_with_defaults(VObject *object, icalvcal_defaults *defaults)
 {
@@ -166,8 +163,8 @@ icalcomponent *icalvcal_convert_with_defaults(VObject *object, icalvcal_defaults
         return 0; /* HACK. Should return an error */
     }
 
-    nesting_depth = 0;
-    if (!icalvcal_traverse_objects(object, container, 0, defaults)) {
+    int nesting_depth = 0;
+    if (!icalvcal_traverse_objects(object, container, 0, defaults, &nesting_depth)) {
         return 0;
     }
 
@@ -1579,7 +1576,8 @@ static const struct conversion_table_struct conversion_table[] = {
 
 static bool icalvcal_traverse_objects(VObject *object,
                                       icalcomponent *last_comp,
-                                      icalproperty *last_prop, icalvcal_defaults *defaults)
+                                      icalproperty *last_prop, icalvcal_defaults *defaults,
+                                      int *nesting_depth)
 {
     VObjectIterator iterator;
     const char *name;
@@ -1593,7 +1591,7 @@ static bool icalvcal_traverse_objects(VObject *object,
     }
 
     // limit the nesting levels to prevent stack exhaustion
-    if (nesting_depth++ > 100) { // TODO 4.1 - add a limit for component nesting levels
+    if ((*nesting_depth)++ > 100) { // TODO 4.1 - add a limit for component nesting levels
         icalerror_warn("Too many nesting levels");
         icalerror_set_errno(ICAL_MALFORMEDDATA_ERROR);
         return false;
@@ -1619,6 +1617,7 @@ static bool icalvcal_traverse_objects(VObject *object,
             icalproperty_set_x_name(prop, name);
             icalcomponent_add_property(last_comp, prop);
         } else {
+            (*nesting_depth)--;
             return true;
         }
 
@@ -1697,11 +1696,12 @@ static bool icalvcal_traverse_objects(VObject *object,
            should use it as the 'last_comp' */
 
         if (subc != 0) {
-            status = icalvcal_traverse_objects(eachProp, subc, last_prop, defaults);
+            status = icalvcal_traverse_objects(eachProp, subc, last_prop, defaults, nesting_depth);
 
         } else {
-            status = icalvcal_traverse_objects(eachProp, last_comp, last_prop, defaults);
+            status = icalvcal_traverse_objects(eachProp, last_comp, last_prop, defaults, nesting_depth);
         }
     }
+    (*nesting_depth)--;
     return status;
 }
