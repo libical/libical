@@ -503,321 +503,329 @@ static void test_parse_multi(void)
     vcardcomponent_free(xroot);
 }
 
-static void test_clone_subcomponents(void)
+static void test_string_to_kind(void)
 {
-    const char *str =
-        "BEGIN:VCARD\r\n"
-        "VERSION:4.0\r\n"
-        "FN:John Doe\r\n"
-        "END:VCARD\r\n"
-        "BEGIN:VCARD\r\n"
-        "VERSION:4.0\r\n"
-        "FN:Jane Doe\r\n"
-        "END:VCARD\r\n";
+    assert(VCARD_VCARD_COMPONENT == vcardcomponent_string_to_kind("vcard"));
+    assert(VCARD_XROOT_COMPONENT == vcardcomponent_string_to_kind("XROOT"));
+    /* A component name must match completely, not only by its prefix */
+    assert(VCARD_NO_COMPONENT == vcardcomponent_string_to_kind("VCARDS"));
+    assert(VCARD_NO_COMPONENT == vcardcomponent_string_to_kind("XROOTS"));
+    static void test_clone_subcomponents(void)
+    {
+        const char *str =
+            "BEGIN:VCARD\r\n"
+            "VERSION:4.0\r\n"
+            "FN:John Doe\r\n"
+            "END:VCARD\r\n"
+            "BEGIN:VCARD\r\n"
+            "VERSION:4.0\r\n"
+            "FN:Jane Doe\r\n"
+            "END:VCARD\r\n";
 
-    vcardcomponent *root = vcardparser_parse_string(str);
-    assert(root);
-    char *want = vcardcomponent_as_vcard_string_r(root);
+        vcardcomponent *root = vcardparser_parse_string(str);
+        assert(root);
+        char *want = vcardcomponent_as_vcard_string_r(root);
 
-    vcardcomponent *clone = vcardcomponent_clone(root);
-    vcardcomponent_free(root);
+        vcardcomponent *clone = vcardcomponent_clone(root);
+        vcardcomponent_free(root);
 
-    assert(vcardcomponent_count_components(clone, VCARD_ANY_COMPONENT) == 2);
-    assert_str_equals(want, vcardcomponent_as_vcard_string(clone));
+        assert(vcardcomponent_count_components(clone, VCARD_ANY_COMPONENT) == 2);
+        assert_str_equals(want, vcardcomponent_as_vcard_string(clone));
 
-    icalmemory_free_buffer(want);
-    vcardcomponent_free(clone);
-}
+        icalmemory_free_buffer(want);
+        vcardcomponent_free(clone);
+    }
 
-static void test_clone_textlist(void)
-{
-    const char *str =
-        "BEGIN:VCARD\r\n"
-        "VERSION:4.0\r\n"
-        "FN:foo\r\n"
-        "item1.NICKNAME:a,b\r\n"
-        "END:VCARD\r\n";
+    static void test_clone_textlist(void)
+    {
+        const char *str =
+            "BEGIN:VCARD\r\n"
+            "VERSION:4.0\r\n"
+            "FN:foo\r\n"
+            "item1.NICKNAME:a,b\r\n"
+            "END:VCARD\r\n";
 
-    vcardcomponent *card = vcardparser_parse_string(str);
-    assert(card);
-    vcardcomponent *clone = vcardcomponent_clone(card);
-    assert(clone);
+        vcardcomponent *card = vcardparser_parse_string(str);
+        assert(card);
+        vcardcomponent *clone = vcardcomponent_clone(card);
+        assert(clone);
 
-    vcardproperty *prop =
-        vcardcomponent_get_first_property(card, VCARD_NICKNAME_PROPERTY);
-    vcardproperty *cprop =
-        vcardcomponent_get_first_property(clone, VCARD_NICKNAME_PROPERTY);
-    vcardstrarray *list = vcardvalue_get_textlist(vcardproperty_get_value(prop));
-    vcardstrarray *clist = vcardvalue_get_textlist(vcardproperty_get_value(cprop));
+        vcardproperty *prop =
+            vcardcomponent_get_first_property(card, VCARD_NICKNAME_PROPERTY);
+        vcardproperty *cprop =
+            vcardcomponent_get_first_property(clone, VCARD_NICKNAME_PROPERTY);
+        vcardstrarray *list = vcardvalue_get_textlist(vcardproperty_get_value(prop));
+        vcardstrarray *clist = vcardvalue_get_textlist(vcardproperty_get_value(cprop));
 
-    /* The clone must own its own copy of the list */
-    assert(list && clist);
-    assert(list != clist);
-    assert(vcardstrarray_size(clist) == 2);
-    assert(!strcmp(vcardstrarray_element_at(clist, 1), "b"));
+        /* The clone must own its own copy of the list */
+        assert(list && clist);
+        assert(list != clist);
+        assert(vcardstrarray_size(clist) == 2);
+        assert(!strcmp(vcardstrarray_element_at(clist, 1), "b"));
 
-    /* The cloned value belongs to the cloned property, which keeps its group */
-    assert(vcardvalue_get_parent(vcardproperty_get_value(cprop)) == cprop);
-    assert(!strcmp(vcardproperty_get_group(cprop), "item1"));
+        /* The cloned value belongs to the cloned property, which keeps its group */
+        assert(vcardvalue_get_parent(vcardproperty_get_value(cprop)) == cprop);
+        assert(!strcmp(vcardproperty_get_group(cprop), "item1"));
 
-    vcardcomponent_free(card);
-    assert(!strcmp(vcardproperty_get_value_as_string(cprop), "a,b"));
-    vcardcomponent_free(clone);
-}
+        vcardcomponent_free(card);
+        assert(!strcmp(vcardproperty_get_value_as_string(cprop), "a,b"));
+        vcardcomponent_free(clone);
+    }
 
-static void test_clone_structured_param(void)
-{
-    const char *str =
-        "BEGIN:VCARD\r\n"
-        "VERSION:4.0\r\n"
-        "FN:foo\r\n"
-        "N;JSCOMPS=\";0;1\":Doe;John;;;\r\n"
-        "END:VCARD\r\n";
+    static void test_clone_structured_param(void)
+    {
+        const char *str =
+            "BEGIN:VCARD\r\n"
+            "VERSION:4.0\r\n"
+            "FN:foo\r\n"
+            "N;JSCOMPS=\";0;1\":Doe;John;;;\r\n"
+            "END:VCARD\r\n";
 
-    vcardcomponent *card = vcardparser_parse_string(str);
-    assert(card);
-    vcardcomponent *clone = vcardcomponent_clone(card);
-    assert(clone);
+        vcardcomponent *card = vcardparser_parse_string(str);
+        assert(card);
+        vcardcomponent *clone = vcardcomponent_clone(card);
+        assert(clone);
 
-    vcardproperty *prop =
-        vcardcomponent_get_first_property(card, VCARD_N_PROPERTY);
-    vcardproperty *cprop =
-        vcardcomponent_get_first_property(clone, VCARD_N_PROPERTY);
-    vcardparameter *param =
-        vcardproperty_get_first_parameter(prop, VCARD_JSCOMPS_PARAMETER);
-    vcardparameter *cparam =
-        vcardproperty_get_first_parameter(cprop, VCARD_JSCOMPS_PARAMETER);
+        vcardproperty *prop =
+            vcardcomponent_get_first_property(card, VCARD_N_PROPERTY);
+        vcardproperty *cprop =
+            vcardcomponent_get_first_property(clone, VCARD_N_PROPERTY);
+        vcardparameter *param =
+            vcardproperty_get_first_parameter(prop, VCARD_JSCOMPS_PARAMETER);
+        vcardparameter *cparam =
+            vcardproperty_get_first_parameter(cprop, VCARD_JSCOMPS_PARAMETER);
 
-    /* The clone must own its own copy of the structured value */
-    assert(vcardparameter_get_jscomps(param));
-    assert(vcardparameter_get_jscomps(cparam));
-    assert(vcardparameter_get_jscomps(param) != vcardparameter_get_jscomps(cparam));
+        /* The clone must own its own copy of the structured value */
+        assert(vcardparameter_get_jscomps(param));
+        assert(vcardparameter_get_jscomps(cparam));
+        assert(vcardparameter_get_jscomps(param) != vcardparameter_get_jscomps(cparam));
 
-    vcardcomponent_free(card);
-    assert(vcardstructured_num_fields(vcardparameter_get_jscomps(cparam)) == 3);
-    vcardcomponent_free(clone);
-}
+        vcardcomponent_free(card);
+        assert(vcardstructured_num_fields(vcardparameter_get_jscomps(cparam)) == 3);
+        vcardcomponent_free(clone);
+    }
 
-static void test_independent_text_list_limit(void)
-{
-    const size_t properties = icallimit_get(ICAL_LIMIT_PROPERTIES);
-    const size_t text_list_length = icallimit_get(ICAL_LIMIT_TEXT_LIST_LENGTH);
-    vcardproperty *prop;
-    vcardstrarray *list;
+    static void test_independent_text_list_limit(void)
+    {
+        const size_t properties = icallimit_get(ICAL_LIMIT_PROPERTIES);
+        const size_t text_list_length = icallimit_get(ICAL_LIMIT_TEXT_LIST_LENGTH);
+        vcardproperty *prop;
+        vcardstrarray *list;
 
-    icallimit_set(ICAL_LIMIT_PROPERTIES, 0);
-    prop = vcardproperty_new_from_string("NICKNAME:a,b,c");
-    assert(prop);
-    list = vcardvalue_get_textlist(vcardproperty_get_value(prop));
-    assert(vcardstrarray_size(list) == 3);
-    assert_str_equals("c", vcardstrarray_element_at(list, 2));
-    vcardproperty_free(prop);
+        icallimit_set(ICAL_LIMIT_PROPERTIES, 0);
+        prop = vcardproperty_new_from_string("NICKNAME:a,b,c");
+        assert(prop);
+        list = vcardvalue_get_textlist(vcardproperty_get_value(prop));
+        assert(vcardstrarray_size(list) == 3);
+        assert_str_equals("c", vcardstrarray_element_at(list, 2));
+        vcardproperty_free(prop);
 
-    /* Retain the existing inclusive counter behavior when lowering this limit. */
-    icallimit_set(ICAL_LIMIT_TEXT_LIST_LENGTH, 0);
-    prop = vcardproperty_new_from_string("NICKNAME:a,b,c");
-    assert(prop);
-    list = vcardvalue_get_textlist(vcardproperty_get_value(prop));
-    assert(vcardstrarray_size(list) == 1);
-    assert_str_equals("a", vcardstrarray_element_at(list, 0));
-    vcardproperty_free(prop);
+        /* Retain the existing inclusive counter behavior when lowering this limit. */
+        icallimit_set(ICAL_LIMIT_TEXT_LIST_LENGTH, 0);
+        prop = vcardproperty_new_from_string("NICKNAME:a,b,c");
+        assert(prop);
+        list = vcardvalue_get_textlist(vcardproperty_get_value(prop));
+        assert(vcardstrarray_size(list) == 1);
+        assert_str_equals("a", vcardstrarray_element_at(list, 0));
+        vcardproperty_free(prop);
 
-    icallimit_set(ICAL_LIMIT_TEXT_LIST_LENGTH, SIZE_MAX);
-    prop = vcardproperty_new_from_string("NICKNAME:a,b,c");
-    assert(prop);
-    list = vcardvalue_get_textlist(vcardproperty_get_value(prop));
-    assert(vcardstrarray_size(list) == 3);
-    vcardproperty_free(prop);
-    icallimit_set(ICAL_LIMIT_PROPERTIES, properties);
-    icallimit_set(ICAL_LIMIT_TEXT_LIST_LENGTH, text_list_length);
-}
+        icallimit_set(ICAL_LIMIT_TEXT_LIST_LENGTH, SIZE_MAX);
+        prop = vcardproperty_new_from_string("NICKNAME:a,b,c");
+        assert(prop);
+        list = vcardvalue_get_textlist(vcardproperty_get_value(prop));
+        assert(vcardstrarray_size(list) == 3);
+        vcardproperty_free(prop);
+        icallimit_set(ICAL_LIMIT_PROPERTIES, properties);
+        icallimit_set(ICAL_LIMIT_TEXT_LIST_LENGTH, text_list_length);
+    }
 
-static void test_non_ascii_ctype(void)
-{
-    /* Bytes >= 0x80 must not reach the ctype functions as negative values */
-    const char *str =
-        "BEGIN:VCARD\r\n"
-        "VERSION:4.0\r\n"
-        "FN:J\xc3\xa9r\xc3\xb4me\r\n"
-        "PHOTO;MEDIATYPE=image/x-\xc3\xa9:http://example.com/a\r\n"
-        "END:VCARD\r\n";
-    const char *want_v3 =
-        "BEGIN:VCARD\r\n"
-        "VERSION:3.0\r\n"
-        "FN:J\xc3\xa9r\xc3\xb4me\r\n"
-        "PHOTO;VALUE=URI;TYPE=X-\xc3\xa9:http://example.com/a\r\n"
-        "END:VCARD\r\n";
-    vcardcomponent *card = vcardparser_parse_string(str);
-    vcardvalue *geo;
+    static void test_non_ascii_ctype(void)
+    {
+        /* Bytes >= 0x80 must not reach the ctype functions as negative values */
+        const char *str =
+            "BEGIN:VCARD\r\n"
+            "VERSION:4.0\r\n"
+            "FN:J\xc3\xa9r\xc3\xb4me\r\n"
+            "PHOTO;MEDIATYPE=image/x-\xc3\xa9:http://example.com/a\r\n"
+            "END:VCARD\r\n";
+        const char *want_v3 =
+            "BEGIN:VCARD\r\n"
+            "VERSION:3.0\r\n"
+            "FN:J\xc3\xa9r\xc3\xb4me\r\n"
+            "PHOTO;VALUE=URI;TYPE=X-\xc3\xa9:http://example.com/a\r\n"
+            "END:VCARD\r\n";
+        vcardcomponent *card = vcardparser_parse_string(str);
+        vcardvalue *geo;
 
-    geo = vcardvalue_new_from_string(VCARD_GEO_VALUE, "\302\2401.5;2.5");
-    assert(geo == NULL);
-    geo = vcardvalue_new_from_string(VCARD_GEO_VALUE, "1.5; 2.5");
-    assert(geo != NULL);
-    vcardvalue_free(geo);
+        geo = vcardvalue_new_from_string(VCARD_GEO_VALUE, "\302\2401.5;2.5");
+        assert(geo == NULL);
+        geo = vcardvalue_new_from_string(VCARD_GEO_VALUE, "1.5; 2.5");
+        assert(geo != NULL);
+        vcardvalue_free(geo);
 
-    assert(card);
-    vcardcomponent_transform(card, VCARD_VERSION_30);
-    assert_str_equals(want_v3, vcardcomponent_as_vcard_string(card));
-    vcardcomponent_transform(card, VCARD_VERSION_40);
-    assert_str_equals(str, vcardcomponent_as_vcard_string(card));
-    vcardcomponent_free(card);
-}
+        assert(card);
+        vcardcomponent_transform(card, VCARD_VERSION_30);
+        assert_str_equals(want_v3, vcardcomponent_as_vcard_string(card));
+        vcardcomponent_transform(card, VCARD_VERSION_40);
+        assert_str_equals(str, vcardcomponent_as_vcard_string(card));
+        vcardcomponent_free(card);
+    }
 
-static void test_unrepresentable_param_value(void)
-{
-    /* RFC 6350 requires PREF in 1..100; RFC 6715 disallows INDEX 0.
+    static void test_unrepresentable_param_value(void)
+    {
+        /* RFC 6350 requires PREF in 1..100; RFC 6715 disallows INDEX 0.
        PREF=0, INDEX=0, and a non-digit INTEGER such as PREF=. are all
        rejected and the whole property is removed. A valid PREF=1 and
        INDEX=1;LANGUAGE=en still exercise printing and normalize with
        two parameters. Use the non-_r getters so the test does not leak. */
-    const char *str =
-        "BEGIN:VCARD\r\n"
-        "VERSION:4.0\r\n"
-        "FN:foo\r\n"
-        "TEL;PREF=1;TYPE=work:tel:+1-555-0100\r\n"
-        "TEL;PREF=0;TYPE=home:tel:+1-555-0101\r\n"
-        "EMAIL;TYPE=home;PREF=.:foo@example.com\r\n"
-        "NOTE;INDEX=1;LANGUAGE=en:hello\r\n"
-        "NOTE;INDEX=0;LANGUAGE=fr:bye\r\n"
-        "END:VCARD\r\n";
-    vcardcomponent *card = vcardparser_parse_string(str);
-    vcardproperty *prop;
+        const char *str =
+            "BEGIN:VCARD\r\n"
+            "VERSION:4.0\r\n"
+            "FN:foo\r\n"
+            "TEL;PREF=1;TYPE=work:tel:+1-555-0100\r\n"
+            "TEL;PREF=0;TYPE=home:tel:+1-555-0101\r\n"
+            "EMAIL;TYPE=home;PREF=.:foo@example.com\r\n"
+            "NOTE;INDEX=1;LANGUAGE=en:hello\r\n"
+            "NOTE;INDEX=0;LANGUAGE=fr:bye\r\n"
+            "END:VCARD\r\n";
+        vcardcomponent *card = vcardparser_parse_string(str);
+        vcardproperty *prop;
 
-    assert(card);
+        assert(card);
 
-    /* PREF=0, PREF=., and INDEX=0 are rejected at parse time. eatline
+        /* PREF=0, PREF=., and INDEX=0 are rejected at parse time. eatline
        keeps each to a single X-LIC-ERROR (no leftover empty-name
        property parse error after INDEX=0;LANGUAGE=fr). */
-    assert(vcardcomponent_get_first_property(card, VCARD_EMAIL_PROPERTY) == NULL);
-    {
-        int nerr = 0;
-        int ntel = 0;
-        int nnote = 0;
+        assert(vcardcomponent_get_first_property(card, VCARD_EMAIL_PROPERTY) == NULL);
+        {
+            int nerr = 0;
+            int ntel = 0;
+            int nnote = 0;
 
-        for (prop = vcardcomponent_get_first_property(card, VCARD_XLICERROR_PROPERTY);
-             prop;
-             prop = vcardcomponent_get_next_property(card, VCARD_XLICERROR_PROPERTY)) {
-            vcardparameter *errtype =
-                vcardproperty_get_first_parameter(prop, VCARD_XLICERRORTYPE_PARAMETER);
+            for (prop = vcardcomponent_get_first_property(card, VCARD_XLICERROR_PROPERTY);
+                 prop;
+                 prop = vcardcomponent_get_next_property(card, VCARD_XLICERROR_PROPERTY)) {
+                vcardparameter *errtype =
+                    vcardproperty_get_first_parameter(prop, VCARD_XLICERRORTYPE_PARAMETER);
 
-            nerr++;
-            assert(errtype);
-            assert(vcardparameter_get_xlicerrortype(errtype) ==
-                   VCARD_XLICERRORTYPE_PARAMETERVALUEPARSEERROR);
+                nerr++;
+                assert(errtype);
+                assert(vcardparameter_get_xlicerrortype(errtype) ==
+                       VCARD_XLICERRORTYPE_PARAMETERVALUEPARSEERROR);
+            }
+            assert(nerr == 3);
+
+            for (prop = vcardcomponent_get_first_property(card, VCARD_TEL_PROPERTY);
+                 prop;
+                 prop = vcardcomponent_get_next_property(card, VCARD_TEL_PROPERTY)) {
+                ntel++;
+                assert_str_equals("1", vcardproperty_get_parameter_as_string(prop, "PREF"));
+            }
+            assert(ntel == 1);
+
+            for (prop = vcardcomponent_get_first_property(card, VCARD_NOTE_PROPERTY);
+                 prop;
+                 prop = vcardcomponent_get_next_property(card, VCARD_NOTE_PROPERTY)) {
+                nnote++;
+                assert_str_equals("1", vcardproperty_get_parameter_as_string(prop, "INDEX"));
+                assert(vcardproperty_get_first_parameter(prop, VCARD_LANGUAGE_PARAMETER));
+            }
+            assert(nnote == 1);
         }
-        assert(nerr == 3);
 
-        for (prop = vcardcomponent_get_first_property(card, VCARD_TEL_PROPERTY);
-             prop;
-             prop = vcardcomponent_get_next_property(card, VCARD_TEL_PROPERTY)) {
-            ntel++;
-            assert_str_equals("1", vcardproperty_get_parameter_as_string(prop, "PREF"));
-        }
-        assert(ntel == 1);
+        vcardcomponent_normalize(card);
 
-        for (prop = vcardcomponent_get_first_property(card, VCARD_NOTE_PROPERTY);
-             prop;
-             prop = vcardcomponent_get_next_property(card, VCARD_NOTE_PROPERTY)) {
-            nnote++;
-            assert_str_equals("1", vcardproperty_get_parameter_as_string(prop, "INDEX"));
-            assert(vcardproperty_get_first_parameter(prop, VCARD_LANGUAGE_PARAMETER));
+        assert(vcardcomponent_get_first_property(card, VCARD_EMAIL_PROPERTY) == NULL);
+
+        prop = vcardcomponent_get_first_property(card, VCARD_NOTE_PROPERTY);
+        assert(prop);
+        assert(vcardcomponent_get_next_property(card, VCARD_NOTE_PROPERTY) == NULL);
+        assert_str_equals("1", vcardproperty_get_parameter_as_string(prop, "INDEX"));
+        assert(vcardproperty_get_first_parameter(prop, VCARD_LANGUAGE_PARAMETER));
+
+        prop = vcardcomponent_get_first_property(card, VCARD_TEL_PROPERTY);
+        assert(prop);
+        assert(vcardcomponent_get_next_property(card, VCARD_TEL_PROPERTY) == NULL);
+        assert_str_equals("1", vcardproperty_get_parameter_as_string(prop, "PREF"));
+
+        vcardcomponent_free(card);
+
+        /* Programmatic constructor rejects a non-digit or zero INTEGER value. */
+        {
+            vcardparameter *param = vcardparameter_new_from_value_string(VCARD_PREF_PARAMETER, ".");
+
+            assert(param == NULL);
+            param = vcardparameter_new_from_value_string(VCARD_PREF_PARAMETER, "0");
+            assert(param == NULL);
+            param = vcardparameter_new_from_value_string(VCARD_INDEX_PARAMETER, "0");
+            assert(param == NULL);
+            param = vcardparameter_new_from_value_string(VCARD_PREF_PARAMETER, "1");
+            assert(param);
+            assert_str_equals("PREF=1", vcardparameter_as_vcard_string(param));
+            vcardparameter_free(param);
+            param = vcardparameter_new_from_value_string(VCARD_INDEX_PARAMETER, "1");
+            assert(param);
+            assert_str_equals("INDEX=1", vcardparameter_as_vcard_string(param));
+            vcardparameter_free(param);
         }
-        assert(nnote == 1);
     }
 
-    vcardcomponent_normalize(card);
-
-    assert(vcardcomponent_get_first_property(card, VCARD_EMAIL_PROPERTY) == NULL);
-
-    prop = vcardcomponent_get_first_property(card, VCARD_NOTE_PROPERTY);
-    assert(prop);
-    assert(vcardcomponent_get_next_property(card, VCARD_NOTE_PROPERTY) == NULL);
-    assert_str_equals("1", vcardproperty_get_parameter_as_string(prop, "INDEX"));
-    assert(vcardproperty_get_first_parameter(prop, VCARD_LANGUAGE_PARAMETER));
-
-    prop = vcardcomponent_get_first_property(card, VCARD_TEL_PROPERTY);
-    assert(prop);
-    assert(vcardcomponent_get_next_property(card, VCARD_TEL_PROPERTY) == NULL);
-    assert_str_equals("1", vcardproperty_get_parameter_as_string(prop, "PREF"));
-
-    vcardcomponent_free(card);
-
-    /* Programmatic constructor rejects a non-digit or zero INTEGER value. */
+    static void test_count_properties_altid_scope(void)
     {
-        vcardparameter *param = vcardparameter_new_from_value_string(VCARD_PREF_PARAMETER, ".");
-
-        assert(param == NULL);
-        param = vcardparameter_new_from_value_string(VCARD_PREF_PARAMETER, "0");
-        assert(param == NULL);
-        param = vcardparameter_new_from_value_string(VCARD_INDEX_PARAMETER, "0");
-        assert(param == NULL);
-        param = vcardparameter_new_from_value_string(VCARD_PREF_PARAMETER, "1");
-        assert(param);
-        assert_str_equals("PREF=1", vcardparameter_as_vcard_string(param));
-        vcardparameter_free(param);
-        param = vcardparameter_new_from_value_string(VCARD_INDEX_PARAMETER, "1");
-        assert(param);
-        assert_str_equals("INDEX=1", vcardparameter_as_vcard_string(param));
-        vcardparameter_free(param);
-    }
-}
-
-static void test_count_properties_altid_scope(void)
-{
-    /* ALTID is scoped to properties of the same name (RFC 6350), so
+        /* ALTID is scoped to properties of the same name (RFC 6350), so
        FN;ALTID=1 and N;ALTID=1 are not alternatives of each other,
        while the two TITLE;ALTID=2 properties are. */
-    const char *str =
-        "BEGIN:VCARD\r\n"
-        "FN;ALTID=1:John Doe\r\n"
-        "N;ALTID=1:Doe;John;;;\r\n"
-        "TITLE;ALTID=2:Manager\r\n"
-        "TITLE;ALTID=2:Director\r\n"
-        "END:VCARD\r\n";
+        const char *str =
+            "BEGIN:VCARD\r\n"
+            "FN;ALTID=1:John Doe\r\n"
+            "N;ALTID=1:Doe;John;;;\r\n"
+            "TITLE;ALTID=2:Manager\r\n"
+            "TITLE;ALTID=2:Director\r\n"
+            "END:VCARD\r\n";
 
-    vcardcomponent *card = vcardparser_parse_string(str);
-    assert(card);
-    assert(vcardcomponent_count_properties(card, VCARD_ANY_PROPERTY, 1) == 3);
-    assert(vcardcomponent_count_properties(card, VCARD_TITLE_PROPERTY, 1) == 1);
-    assert(vcardcomponent_count_properties(card, VCARD_ANY_PROPERTY, 0) == 4);
-    vcardcomponent_free(card);
-}
-
-int main(int argc, const char **argv)
-{
-    vcardcomponent *card;
-    const char *file;
-
-    if (argc != 2) {
-        file = TEST_DATADIR "/test.vcf";
-    } else {
-        file = argv[1];
+        vcardcomponent *card = vcardparser_parse_string(str);
+        assert(card);
+        assert(vcardcomponent_count_properties(card, VCARD_ANY_PROPERTY, 1) == 3);
+        assert(vcardcomponent_count_properties(card, VCARD_TITLE_PROPERTY, 1) == 1);
+        assert(vcardcomponent_count_properties(card, VCARD_ANY_PROPERTY, 0) == 4);
+        vcardcomponent_free(card);
     }
 
-    if (!test_parse_file(file)) {
-        return 1;
-    }
-    card = test_comp_vanew();
-    if (!card) {
-        return 1;
-    }
-    test_add_props(card);
-    test_n_restriction(card);
-    test_v3_to_v4(card);
-    test_v4_to_v3_pref_member();
-    test_ignore_backslash_at_eol();
-    test_parse_no_nested();
-    test_parse_multi();
-    test_clone_subcomponents();
-    test_clone_structured_param();
-    test_clone_textlist();
-    test_independent_text_list_limit();
-    test_non_ascii_ctype();
-    test_unrepresentable_param_value();
-    test_count_properties_altid_scope();
+    int main(int argc, const char **argv)
+    {
+        vcardcomponent *card;
+        const char *file;
 
-    vcardcomponent_free(card);
+        if (argc != 2) {
+            file = TEST_DATADIR "/test.vcf";
+        } else {
+            file = argv[1];
+        }
 
-    return 0;
-}
+        if (!test_parse_file(file)) {
+            return 1;
+        }
+        card = test_comp_vanew();
+        if (!card) {
+            return 1;
+        }
+        test_add_props(card);
+        test_n_restriction(card);
+        test_v3_to_v4(card);
+        test_v4_to_v3_pref_member();
+        test_ignore_backslash_at_eol();
+        test_parse_no_nested();
+        test_parse_multi();
+        test_string_to_kind();
+        test_clone_subcomponents();
+        test_clone_structured_param();
+        test_clone_textlist();
+        test_independent_text_list_limit();
+        test_non_ascii_ctype();
+        test_unrepresentable_param_value();
+        test_count_properties_altid_scope();
+
+        vcardcomponent_free(card);
+
+        return 0;
+    }

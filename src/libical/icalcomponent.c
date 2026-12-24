@@ -1393,7 +1393,7 @@ icalcomponent_kind icalcomponent_string_to_kind(const char *string)
         if (component_map[i].kind == ICAL_IANA_COMPONENT) {
             continue;
         }
-        if (strncasecmp(string, component_map[i].name, strlen(component_map[i].name)) == 0) {
+        if (strcasecmp(string, component_map[i].name) == 0) {
             return component_map[i].kind;
         }
     }
