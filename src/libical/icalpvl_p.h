@@ -48,6 +48,9 @@ typedef int (*icalpvl_comparef)(void *a, void *b); /* a, b are of the data type 
 
 LIBICAL_ICAL_EXPORT void icalpvl_insert_ordered(icalpvl_list l, icalpvl_comparef f, void *d);
 
+/* Stable merge sort, O(n log n). Equal elements keep their list order. */
+LIBICAL_ICAL_EXPORT void icalpvl_sort(icalpvl_list l, icalpvl_comparef f);
+
 LIBICAL_ICAL_EXPORT void icalpvl_insert_after(icalpvl_list l, icalpvl_elem p, void *d);
 
 LIBICAL_ICAL_EXPORT void icalpvl_insert_before(icalpvl_list l, icalpvl_elem p, void *d);
