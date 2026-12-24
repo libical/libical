@@ -959,6 +959,7 @@ icalcomponent *icalparser_add_line(icalparser *parser, char *line)
                     icalmemory_free_buffer(pvalue_heap);
                     pvalue_heap = 0;
 
+                    pcount++;
                     continue;
                 }
 
@@ -994,6 +995,7 @@ icalcomponent *icalparser_add_line(icalparser *parser, char *line)
                     pvalue_heap = 0;
                     icalmemory_free_buffer(str);
                     str = NULL;
+                    pcount++;
                     continue;
                 }
             }
@@ -1016,6 +1018,7 @@ icalcomponent *icalparser_add_line(icalparser *parser, char *line)
                 icalmemory_free_buffer(str);
                 str = NULL;
 
+                pcount++;
                 continue;
             }
 
