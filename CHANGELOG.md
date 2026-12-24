@@ -53,6 +53,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - Fix a NULL pointer dereference in `icalgauge_new_from_sql()` when the WHERE keyword is not
     followed by a condition (e.g. `SELECT * FROM VEVENT WHERE`).
 
+- libicalvcal:
+  - Fix memory leaks in `Parse_MIME()` when the input has syntax errors.
+
 - Buildsystem changes:
   - Fix: targets always being executed, regardless of file modifications.
     This was a regression introduced in v4.0.9 to fix the -Wauthor warnings.
