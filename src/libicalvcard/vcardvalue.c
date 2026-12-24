@@ -24,6 +24,8 @@
 #include "icalmemory.h"
 
 #include <ctype.h>
+#include <errno.h>
+#include <limits.h>
 #include <locale.h>
 #include <stdlib.h>
 
@@ -412,9 +414,10 @@ static vcardvalue *vcardvalue_new_from_string_with_error(vcardvalue_kind kind,
 
     case VCARD_INTEGER_VALUE: {
         char *s_end;
-        const int v = strtol(str, &s_end, 10);
-        if (str != s_end) {
-            value = vcardvalue_new_integer(v);
+        errno = 0;
+        const long v = strtol(str, &s_end, 10);
+        if (str != s_end && errno != ERANGE && v >= INT_MIN && v <= INT_MAX) {
+            value = vcardvalue_new_integer((int)v);
         }
         break;
     }

@@ -632,6 +632,19 @@ static void test_independent_text_list_limit(void)
     icallimit_set(ICAL_LIMIT_TEXT_LIST_LENGTH, text_list_length);
 }
 
+static void test_integer_value_range(void)
+{
+    /* INTEGER values outside the int range must be rejected, not truncated */
+    vcardvalue *v = vcardvalue_new_from_string(VCARD_INTEGER_VALUE, "2147483647");
+    assert(v);
+    assert(vcardvalue_get_integer(v) == 2147483647);
+    vcardvalue_free(v);
+    assert(vcardvalue_new_from_string(VCARD_INTEGER_VALUE, "2147483648") == NULL);
+    assert(vcardvalue_new_from_string(VCARD_INTEGER_VALUE, "4294967297") == NULL);
+    assert(vcardvalue_new_from_string(VCARD_INTEGER_VALUE, "-2147483649") == NULL);
+    assert(vcardvalue_new_from_string(VCARD_INTEGER_VALUE, "99999999999999999999") == NULL);
+}
+
 static void test_non_ascii_ctype(void)
 {
     /* Bytes >= 0x80 must not reach the ctype functions as negative values */
@@ -813,6 +826,7 @@ int main(int argc, const char **argv)
     test_clone_structured_param();
     test_clone_textlist();
     test_independent_text_list_limit();
+    test_integer_value_range();
     test_non_ascii_ctype();
     test_unrepresentable_param_value();
     test_count_properties_altid_scope();
