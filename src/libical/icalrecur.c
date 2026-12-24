@@ -3450,11 +3450,7 @@ static short daymask_find_next_bit(const unsigned long *days, short start_index)
     startBitIndex = days_index + ICAL_YEARDAYS_MASK_OFFSET;
     wordIdx = (unsigned short)(startBitIndex / BITS_PER_LONG);
     v = days[wordIdx];
-    if (startBitIndex >= 0) {
-        v >>= startBitIndex % BITS_PER_LONG;
-    } else {
-        v <<= -startBitIndex % BITS_PER_LONG;
-    }
+    v >>= startBitIndex % BITS_PER_LONG;
 
     if (!v) {
         // so the first word didn't contain any bits of interest.

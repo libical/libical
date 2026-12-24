@@ -1481,7 +1481,7 @@ wchar_t *fakeUnicode(const char *ps, size_t *bytes)
             continue;
         }
         // iconv errored
-        if ((errno == EILSEQ || errno == EINVAL) &&
+        if ((errno == EILSEQ || errno == EINVAL) && zs > 0 &&
             out_rem >= sizeof(wchar_t)) {
             // start again
             ++ps;

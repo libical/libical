@@ -22,6 +22,15 @@ extern "C" {
 
 using namespace LibICal;
 
+namespace {
+// The C getters return NULL when the value is not set; constructing a
+// std::string from NULL is undefined behaviour.
+std::string string_or_empty(const char *str)
+{
+    return str ? std::string(str) : std::string();
+}
+} // namespace
+
 ICalProperty::ICalProperty()
     : imp(icalproperty_new(ICAL_ANY_PROPERTY))
 {
@@ -78,7 +87,7 @@ ICalProperty::ICalProperty(icalproperty_kind kind)
 
 std::string ICalProperty::as_ical_string()
 {
-    return static_cast<std::string>(icalproperty_as_ical_string(imp));
+    return string_or_empty(icalproperty_as_ical_string(imp));
 }
 
 icalproperty_kind ICalProperty::isa()
@@ -123,7 +132,7 @@ void ICalProperty::set_parameter_from_string(const std::string &name, const std:
 
 std::string ICalProperty::get_parameter_as_string(const std::string &name)
 {
-    return static_cast<std::string>(icalproperty_get_parameter_as_string(imp, name.c_str()));
+    return string_or_empty(icalproperty_get_parameter_as_string(imp, name.c_str()));
 }
 
 void ICalProperty::remove_parameter_by_kind(const icalparameter_kind &kind)
@@ -167,7 +176,7 @@ ICalValue *ICalProperty::get_value()
 
 std::string ICalProperty::get_value_as_string()
 {
-    return static_cast<std::string>(icalproperty_get_value_as_string(imp));
+    return string_or_empty(icalproperty_get_value_as_string(imp));
 }
 
 /** Returns the name of the property -- the type name converted to a
@@ -175,7 +184,7 @@ std::string ICalProperty::get_value_as_string()
  */
 std::string ICalProperty::get_name() const
 {
-    return static_cast<std::string>(icalproperty_get_property_name(imp));
+    return string_or_empty(icalproperty_get_property_name(imp));
 }
 
 /* Deal with X properties */
@@ -188,7 +197,7 @@ void ICalProperty::set_x_name(ICalProperty &prop, const std::string &name)
 /* cppcheck-suppress constParameterReference */
 std::string ICalProperty::get_x_name(ICalProperty &prop)
 {
-    return static_cast<std::string>(icalproperty_get_x_name(prop));
+    return string_or_empty(icalproperty_get_x_name(prop));
 }
 
 icalvalue_kind ICalProperty::value_to_value_kind(const icalparameter_value &val)
@@ -209,7 +218,7 @@ icalproperty_kind ICalProperty::value_kind_to_kind(const icalvalue_kind &kind)
 
 std::string ICalProperty::kind_to_string(const icalproperty_kind &kind)
 {
-    return static_cast<std::string>(icalproperty_kind_to_string(kind));
+    return string_or_empty(icalproperty_kind_to_string(kind));
 }
 
 icalproperty_kind ICalProperty::string_to_kind(const std::string &str)
@@ -219,7 +228,7 @@ icalproperty_kind ICalProperty::string_to_kind(const std::string &str)
 
 std::string ICalProperty::method_to_string(const icalproperty_method &method)
 {
-    return static_cast<std::string>(icalproperty_method_to_string(method));
+    return string_or_empty(icalproperty_method_to_string(method));
 }
 
 icalproperty_method ICalProperty::string_to_method(const std::string &str)
@@ -229,7 +238,7 @@ icalproperty_method ICalProperty::string_to_method(const std::string &str)
 
 std::string ICalProperty::enum_to_string(const int &e)
 {
-    return static_cast<std::string>(icalproperty_enum_to_string(e));
+    return string_or_empty(icalproperty_enum_to_string(e));
 }
 
 int ICalProperty::kind_and_string_to_enum(const icalproperty_kind &kind, const std::string &str)
@@ -239,7 +248,7 @@ int ICalProperty::kind_and_string_to_enum(const icalproperty_kind &kind, const s
 
 std::string ICalProperty::status_to_string(const icalproperty_status &status)
 {
-    return static_cast<std::string>(icalproperty_status_to_string(status));
+    return string_or_empty(icalproperty_status_to_string(status));
 }
 
 icalproperty_status ICalProperty::string_to_status(const std::string &str)
@@ -282,7 +291,7 @@ void ICalProperty::set_attendee(const std::string &val)
 
 std::string ICalProperty::get_attendee() const
 {
-    return static_cast<std::string>(icalproperty_get_attendee(imp));
+    return string_or_empty(icalproperty_get_attendee(imp));
 }
 
 /* CALSCALE */
@@ -293,7 +302,7 @@ void ICalProperty::set_calscale(const std::string &val)
 
 std::string ICalProperty::get_calscale() const
 {
-    return static_cast<std::string>(icalproperty_get_calscale(imp));
+    return string_or_empty(icalproperty_get_calscale(imp));
 }
 
 /* CATEGORIES */
@@ -304,7 +313,7 @@ void ICalProperty::set_categories(const std::string &val)
 
 std::string ICalProperty::get_categories() const
 {
-    return static_cast<std::string>(icalproperty_get_categories(imp));
+    return string_or_empty(icalproperty_get_categories(imp));
 }
 
 /* CLASS */
@@ -326,7 +335,7 @@ void ICalProperty::set_comment(const std::string &val)
 
 std::string ICalProperty::get_comment() const
 {
-    return static_cast<std::string>(icalproperty_get_comment(imp));
+    return string_or_empty(icalproperty_get_comment(imp));
 }
 
 /* COMPLETED */
@@ -348,7 +357,7 @@ void ICalProperty::set_contact(const std::string &val)
 
 std::string ICalProperty::get_contact() const
 {
-    return static_cast<std::string>(icalproperty_get_contact(imp));
+    return string_or_empty(icalproperty_get_contact(imp));
 }
 
 /* CREATED */
@@ -370,7 +379,7 @@ void ICalProperty::set_description(const std::string &val)
 
 std::string ICalProperty::get_description() const
 {
-    return static_cast<std::string>(icalproperty_get_description(imp));
+    return string_or_empty(icalproperty_get_description(imp));
 }
 
 /* DTEND */
@@ -502,7 +511,7 @@ void ICalProperty::set_location(const std::string &val)
 
 std::string ICalProperty::get_location() const
 {
-    return static_cast<std::string>(icalproperty_get_location(imp));
+    return string_or_empty(icalproperty_get_location(imp));
 }
 
 /* MAXRESULTS */
@@ -546,7 +555,7 @@ void ICalProperty::set_organizer(const std::string &val)
 
 std::string ICalProperty::get_organizer() const
 {
-    return static_cast<std::string>(icalproperty_get_organizer(imp));
+    return string_or_empty(icalproperty_get_organizer(imp));
 }
 
 /* OWNER */
@@ -557,7 +566,7 @@ void ICalProperty::set_owner(const std::string &val)
 
 std::string ICalProperty::get_owner() const
 {
-    return static_cast<std::string>(icalproperty_get_owner(imp));
+    return string_or_empty(icalproperty_get_owner(imp));
 }
 
 /* PERCENT-COMPLETE */
@@ -590,7 +599,7 @@ void ICalProperty::set_prodid(const std::string &val)
 
 std::string ICalProperty::get_prodid() const
 {
-    return static_cast<std::string>(icalproperty_get_prodid(imp));
+    return string_or_empty(icalproperty_get_prodid(imp));
 }
 
 /* QUERY */
@@ -601,7 +610,7 @@ void ICalProperty::set_query(const std::string &val)
 
 std::string ICalProperty::get_query() const
 {
-    return static_cast<std::string>(icalproperty_get_query(imp));
+    return string_or_empty(icalproperty_get_query(imp));
 }
 
 /* QUERYNAME */
@@ -612,7 +621,7 @@ void ICalProperty::set_queryname(const std::string &val)
 
 std::string ICalProperty::get_queryname() const
 {
-    return static_cast<std::string>(icalproperty_get_queryname(imp));
+    return string_or_empty(icalproperty_get_queryname(imp));
 }
 
 /* RDATE */
@@ -645,7 +654,7 @@ void ICalProperty::set_relatedto(const std::string &val)
 
 std::string ICalProperty::get_relatedto() const
 {
-    return static_cast<std::string>(icalproperty_get_relatedto(imp));
+    return string_or_empty(icalproperty_get_relatedto(imp));
 }
 
 /* RELCALID */
@@ -656,7 +665,7 @@ void ICalProperty::set_relcalid(const std::string &val)
 
 std::string ICalProperty::get_relcalid() const
 {
-    return static_cast<std::string>(icalproperty_get_relcalid(imp));
+    return string_or_empty(icalproperty_get_relcalid(imp));
 }
 
 /* REPEAT */
@@ -682,7 +691,7 @@ std::string ICalProperty::get_requeststatus() const
 {
     const icalreqstattype v = icalproperty_get_requeststatus(imp);
     /* coverity[resource_leak] */
-    return static_cast<std::string>(icalreqstattype_as_string(v));
+    return string_or_empty(icalreqstattype_as_string(v));
 }
 
 /* RESOURCES */
@@ -693,7 +702,7 @@ void ICalProperty::set_resources(const std::string &val)
 
 std::string ICalProperty::get_resources() const
 {
-    return static_cast<std::string>(icalproperty_get_resources(imp));
+    return string_or_empty(icalproperty_get_resources(imp));
 }
 
 /* RRULE */
@@ -715,7 +724,7 @@ void ICalProperty::set_scope(const std::string &val)
 
 std::string ICalProperty::get_scope() const
 {
-    return static_cast<std::string>(icalproperty_get_scope(imp));
+    return string_or_empty(icalproperty_get_scope(imp));
 }
 
 /* SEQUENCE */
@@ -748,7 +757,7 @@ void ICalProperty::set_summary(const std::string &val)
 
 std::string ICalProperty::get_summary() const
 {
-    return static_cast<std::string>(icalproperty_get_summary(imp));
+    return string_or_empty(icalproperty_get_summary(imp));
 }
 
 /* TARGET */
@@ -759,7 +768,7 @@ void ICalProperty::set_target(const std::string &val)
 
 std::string ICalProperty::get_target() const
 {
-    return static_cast<std::string>(icalproperty_get_target(imp));
+    return string_or_empty(icalproperty_get_target(imp));
 }
 
 /* TRANSP */
@@ -792,7 +801,7 @@ void ICalProperty::set_tzid(const std::string &val)
 
 std::string ICalProperty::get_tzid() const
 {
-    return static_cast<std::string>(icalproperty_get_tzid(imp));
+    return string_or_empty(icalproperty_get_tzid(imp));
 }
 
 /* TZNAME */
@@ -803,7 +812,7 @@ void ICalProperty::set_tzname(const std::string &val)
 
 std::string ICalProperty::get_tzname() const
 {
-    return static_cast<std::string>(icalproperty_get_tzname(imp));
+    return string_or_empty(icalproperty_get_tzname(imp));
 }
 
 /* TZOFFSETFROM */
@@ -836,7 +845,7 @@ void ICalProperty::set_tzurl(const std::string &val)
 
 std::string ICalProperty::get_tzurl() const
 {
-    return static_cast<std::string>(icalproperty_get_tzurl(imp));
+    return string_or_empty(icalproperty_get_tzurl(imp));
 }
 
 /* UID */
@@ -847,7 +856,7 @@ void ICalProperty::set_uid(const std::string &val)
 
 std::string ICalProperty::get_uid() const
 {
-    return static_cast<std::string>(icalproperty_get_uid(imp));
+    return string_or_empty(icalproperty_get_uid(imp));
 }
 
 /* URL */
@@ -858,7 +867,7 @@ void ICalProperty::set_url(const std::string &val)
 
 std::string ICalProperty::get_url() const
 {
-    return static_cast<std::string>(icalproperty_get_url(imp));
+    return string_or_empty(icalproperty_get_url(imp));
 }
 
 /* VERSION */
@@ -869,7 +878,7 @@ void ICalProperty::set_version(const std::string &val)
 
 std::string ICalProperty::get_version() const
 {
-    return static_cast<std::string>(icalproperty_get_version(imp));
+    return string_or_empty(icalproperty_get_version(imp));
 }
 
 /* X */
@@ -880,7 +889,7 @@ void ICalProperty::set_x(const std::string &val)
 
 std::string ICalProperty::get_x() const
 {
-    return static_cast<std::string>(icalproperty_get_x(imp));
+    return string_or_empty(icalproperty_get_x(imp));
 }
 
 /* X-LIC-CLUSTERCOUNT */
@@ -891,7 +900,7 @@ void ICalProperty::set_xlicclustercount(const std::string &val)
 
 std::string ICalProperty::get_xlicclustercount() const
 {
-    return static_cast<std::string>(icalproperty_get_xlicclustercount(imp));
+    return string_or_empty(icalproperty_get_xlicclustercount(imp));
 }
 
 /* X-LIC-ERROR */
@@ -902,7 +911,7 @@ void ICalProperty::set_xlicerror(const std::string &val)
 
 std::string ICalProperty::get_xlicerror() const
 {
-    return static_cast<std::string>(icalproperty_get_xlicerror(imp));
+    return string_or_empty(icalproperty_get_xlicerror(imp));
 }
 
 /* X-LIC-MIMECHARSET */
@@ -913,7 +922,7 @@ void ICalProperty::set_xlicmimecharset(const std::string &val)
 
 std::string ICalProperty::get_xlicmimecharset() const
 {
-    return static_cast<std::string>(icalproperty_get_xlicmimecharset(imp));
+    return string_or_empty(icalproperty_get_xlicmimecharset(imp));
 }
 
 /* X-LIC-MIMECID */
@@ -924,7 +933,7 @@ void ICalProperty::set_xlicmimecid(const std::string &val)
 
 std::string ICalProperty::get_xlicmimecid() const
 {
-    return static_cast<std::string>(icalproperty_get_xlicmimecid(imp));
+    return string_or_empty(icalproperty_get_xlicmimecid(imp));
 }
 
 /* X-LIC-MIMECONTENTTYPE */
@@ -935,7 +944,7 @@ void ICalProperty::set_xlicmimecontenttype(const std::string &val)
 
 std::string ICalProperty::get_xlicmimecontenttype() const
 {
-    return static_cast<std::string>(icalproperty_get_xlicmimecontenttype(imp));
+    return string_or_empty(icalproperty_get_xlicmimecontenttype(imp));
 }
 
 /* X-LIC-MIMEENCODING */
@@ -946,7 +955,7 @@ void ICalProperty::set_xlicmimeencoding(const std::string &val)
 
 std::string ICalProperty::get_xlicmimeencoding() const
 {
-    return static_cast<std::string>(icalproperty_get_xlicmimeencoding(imp));
+    return string_or_empty(icalproperty_get_xlicmimeencoding(imp));
 }
 
 /* X-LIC-MIMEFILENAME */
@@ -957,7 +966,7 @@ void ICalProperty::set_xlicmimefilename(const std::string &val)
 
 std::string ICalProperty::get_xlicmimefilename() const
 {
-    return static_cast<std::string>(icalproperty_get_xlicmimefilename(imp));
+    return string_or_empty(icalproperty_get_xlicmimefilename(imp));
 }
 
 /* X-LIC-MIMEOPTINFO */
@@ -968,5 +977,5 @@ void ICalProperty::set_xlicmimeoptinfo(const std::string &val)
 
 std::string ICalProperty::get_xlicmimeoptinfo() const
 {
-    return static_cast<std::string>(icalproperty_get_xlicmimeoptinfo(imp));
+    return string_or_empty(icalproperty_get_xlicmimeoptinfo(imp));
 }
