@@ -585,8 +585,8 @@ static icalvalue *icalvalue_new_from_string_with_error(icalvalue_kind kind,
         errno = 0;
         char *t_end;
         const long tmpl = strtol(str, &t_end, 10);
-        if (str != t_end && errno != ERANGE) {
-            value = icalvalue_new_integer(tmpl);
+        if (str != t_end && errno != ERANGE && tmpl >= INT_MIN && tmpl <= INT_MAX) {
+            value = icalvalue_new_integer((int)tmpl);
         }
         break;
     }

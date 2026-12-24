@@ -111,6 +111,38 @@ static long long int decode64(const void *ptr)
 #endif
 }
 
+/* The TZif counts are signed 32-bit values in the file.  Reject negative
+ * counts before they are cast to size_t: a count of -1 would wrap the
+ * allocation size computations below (e.g. (num_trans + 1) becomes 0)
+ * while the read loops still iterate over the huge size_t count.
+ * ttisstdcnt/ttisgmtcnt index into the types array, so they must not
+ * exceed typecnt either. */
+static bool decode_tzif_counts(const tzinfo *header,
+                               size_t *num_isgmt, size_t *num_leaps,
+                               size_t *num_chars, size_t *num_trans,
+                               size_t *num_isstd, size_t *num_types)
+{
+    int isgmt = decode(header->ttisgmtcnt);
+    int leaps = decode(header->leapcnt);
+    int chars = decode(header->charcnt);
+    int trans = decode(header->timecnt);
+    int isstd = decode(header->ttisstdcnt);
+    int types = decode(header->typecnt);
+
+    if (isgmt < 0 || leaps < 0 || chars < 0 || trans < 0 || isstd < 0 ||
+        types < 0 || isstd > types || isgmt > types) {
+        return false;
+    }
+
+    *num_isgmt = (size_t)isgmt;
+    *num_leaps = (size_t)leaps;
+    *num_chars = (size_t)chars;
+    *num_trans = (size_t)trans;
+    *num_isstd = (size_t)isstd;
+    *num_types = (size_t)types;
+    return true;
+}
+
 static char *zname_from_stridx(char *str, size_t len_str, size_t idx)
 {
     size_t i;
@@ -467,12 +499,11 @@ icalcomponent *icaltimezone_fetch_timezone(const char *location)
         goto error;
     }
 
-    num_isgmt = (size_t)decode(header.ttisgmtcnt);
-    num_leaps = (size_t)decode(header.leapcnt);
-    num_chars = (size_t)decode(header.charcnt);
-    num_trans = (size_t)decode(header.timecnt);
-    num_isstd = (size_t)decode(header.ttisstdcnt);
-    num_types = (size_t)decode(header.typecnt);
+    if (!decode_tzif_counts(&header, &num_isgmt, &num_leaps, &num_chars,
+                            &num_trans, &num_isstd, &num_types)) {
+        icalerror_set_errno(ICAL_MALFORMEDDATA_ERROR);
+        goto error;
+    }
 
     if (trans_size == 8) {
         size_t skip = num_trans * 5 + num_types * 6 +
@@ -491,12 +522,11 @@ icalcomponent *icaltimezone_fetch_timezone(const char *location)
             goto error;
         }
 
-        num_isgmt = (size_t)decode(header.ttisgmtcnt);
-        num_leaps = (size_t)decode(header.leapcnt);
-        num_chars = (size_t)decode(header.charcnt);
-        num_trans = (size_t)decode(header.timecnt);
-        num_isstd = (size_t)decode(header.ttisstdcnt);
-        num_types = (size_t)decode(header.typecnt);
+        if (!decode_tzif_counts(&header, &num_isgmt, &num_leaps, &num_chars,
+                                &num_trans, &num_isstd, &num_types)) {
+            icalerror_set_errno(ICAL_MALFORMEDDATA_ERROR);
+            goto error;
+        }
     }
 
     /* read data block */
