@@ -118,9 +118,9 @@ static long long int decode64(const void *ptr)
  * ttisstdcnt/ttisgmtcnt index into the types array, so they must not
  * exceed typecnt either. */
 static bool decode_tzif_counts(const tzinfo *header,
-                              size_t *num_isgmt, size_t *num_leaps,
-                              size_t *num_chars, size_t *num_trans,
-                              size_t *num_isstd, size_t *num_types)
+                               size_t *num_isgmt, size_t *num_leaps,
+                               size_t *num_chars, size_t *num_trans,
+                               size_t *num_isstd, size_t *num_types)
 {
     int isgmt = decode(header->ttisgmtcnt);
     int leaps = decode(header->leapcnt);
