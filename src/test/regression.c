@@ -5273,6 +5273,22 @@ static void test_value_from_string(void)
     icalproperty_set_value_from_string(p, "0.0;a", "GEO");
     str_is("summary geo value", icalproperty_as_ical_string(p), "SUMMARY:foo\r\n");
     icalproperty_free(p);
+
+    /* INTEGER values outside the int range must be rejected, not truncated */
+    icalvalue *v = icalvalue_new_from_string(ICAL_INTEGER_VALUE, "2147483647");
+    ok("integer INT_MAX parsed", v != NULL);
+    int_is("integer INT_MAX value", icalvalue_get_integer(v), 2147483647);
+    icalvalue_free(v);
+    v = icalvalue_new_from_string(ICAL_INTEGER_VALUE, "-2147483648");
+    ok("integer INT_MIN parsed", v != NULL);
+    int_is("integer INT_MIN value", icalvalue_get_integer(v), -2147483647 - 1);
+    icalvalue_free(v);
+    ok("integer above INT_MAX rejected",
+       icalvalue_new_from_string(ICAL_INTEGER_VALUE, "2147483648") == NULL);
+    ok("integer wrapping to small value rejected",
+       icalvalue_new_from_string(ICAL_INTEGER_VALUE, "4294967297") == NULL);
+    ok("integer below INT_MIN rejected",
+       icalvalue_new_from_string(ICAL_INTEGER_VALUE, "-2147483649") == NULL);
 }
 
 static void test_value_parameter(void)
