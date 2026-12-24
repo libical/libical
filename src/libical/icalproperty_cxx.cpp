@@ -22,7 +22,8 @@ extern "C" {
 
 using namespace LibICal;
 
-namespace {
+namespace
+{
 // The C getters return NULL when the value is not set; constructing a
 // std::string from NULL is undefined behaviour.
 std::string string_or_empty(const char *str)
