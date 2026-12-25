@@ -7481,6 +7481,32 @@ static void test_builtin_compat_tzid(void)
     icaltimezone_free_builtin_timezones();
 }
 
+static void test_vcc_parse_error_leak(void)
+{
+    /* The return values are not the point here. Run with a leak checker, all
+       memory must be released when the input has syntax errors. */
+    static const char *const inputs[] = {
+        "BEGIN:VCARD\r\nFN\r\nN:a;b\r\nEND:VCARD\r\n",
+        "BEGIN:VCARD\r\nTEL;FOO=BAR BAZ:5\r\nFN:A\r\nEND:VCARD\r\n",
+        "BEGIN:FOO\r\nFN:A\r\nEND:FOO\r\n",
+        "BEGIN:VCARD\r\nFN:A\r\nEND:VCARD\r\nBEGIN:VCARD\r\nFN:B\r\n",
+        "BEGIN:VCARD\r\nFN:A\r\nEND:VCARD\r\nJUNK:x\r\n"};
+    const char *two_cards =
+        "BEGIN:VCARD\r\nFN:A\r\nEND:VCARD\r\nBEGIN:VCARD\r\nFN:B\r\nEND:VCARD\r\n";
+    VObject *list;
+    size_t i;
+
+    for (i = 0; i < sizeof(inputs) / sizeof(inputs[0]); i++) {
+        list = Parse_MIME(inputs[i], (unsigned long)strlen(inputs[i]));
+        cleanVObjects(list);
+    }
+
+    list = Parse_MIME(two_cards, (unsigned long)strlen(two_cards));
+    ok("two vCards are parsed", (list != NULL && nextVObjectInList(list) != NULL &&
+                                 nextVObjectInList(nextVObjectInList(list)) == NULL));
+    cleanVObjects(list);
+}
+
 static void test_vcc_vcard_parse(void)
 {
     /* Two VCARD-s, because some arches can parse the first and some the second. */
@@ -10219,6 +10245,7 @@ int main(int argc, const char *argv[])
     test_run("Test icalcomponent_normalize_missing_mandatory_props", test_icalcomponent_normalize_missing_mandatory_props, do_test, do_header);
     test_run("Test builtin compat TZID", test_builtin_compat_tzid, do_test, do_header);
     test_run("Test VCC vCard parse", test_vcc_vcard_parse, do_test, do_header);
+    test_run("Test VCC parse error leak", test_vcc_parse_error_leak, do_test, do_header);
     test_run("Test implicit DTEND and DURATION for VEVENT and VTODO", test_implicit_dtend_duration, do_test, do_header);
     test_run("Test DTEND with exact and nominal DURATION", test_icalcomponent_get_dtend_from_duration, do_test, do_header);
     test_run("Test icalvalue resets timezone on set", test_icalvalue_resets_timezone_on_set, do_test, do_header);
