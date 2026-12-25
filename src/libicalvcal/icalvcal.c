@@ -847,7 +847,14 @@ static const char *rrule_parse_duration(const char *s, struct icalrecurrencetype
 
         s++;
         while (*s >= '0' && *s <= '9') {
-            count = (count * 10) + (*s++ - '0');
+            int digit = *s++ - '0';
+
+            /* recur->count is an int; reject values that would overflow. */
+            if (count > (INT_MAX - digit) / 10) {
+                *error_message = "Invalid Duration";
+                return NULL;
+            }
+            count = (count * 10) + digit;
         }
 
         recur->count = count;
