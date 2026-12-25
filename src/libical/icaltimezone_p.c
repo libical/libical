@@ -557,8 +557,10 @@ icalcomponent *icaltimezone_fetch_timezone(const char *location)
         temp = r_trans;
         for (i = 0; i < num_trans && !feof(f) && !ferror(f); i++) {
             int c = fgetc(f);
-            if (c < 0 || c >= (int)len_types) {
-                break;
+            if (c < 0 || (size_t)c >= num_types) {
+                r_trans = temp;
+                icalerror_set_errno(ICAL_MALFORMEDDATA_ERROR);
+                goto error;
             }
             trans_idx[i] = c; // possibly tainted
             if (trans_size == 8) {
@@ -758,8 +760,11 @@ icalcomponent *icaltimezone_fetch_timezone(const char *location)
 
         prev_idx = idx;
         idx = trans_idx[i];
-        if (idx < 0 || idx >= (int)len_types) {
+        if (idx < 0 || (size_t)idx >= num_types) {
             // tainted data
+            icalcomponent_free(tz_comp);
+            tz_comp = NULL;
+            icalerror_set_errno(ICAL_MALFORMEDDATA_ERROR);
             goto error;
         }
         start = transitions[i] + types[prev_idx].gmtoff;
