@@ -6670,6 +6670,85 @@ static void test_tzid_path_traversal(void)
     icalerror_set_errors_are_fatal(estate);
 }
 
+static void write_be32_tzif_test(unsigned char *p, unsigned int v)
+{
+    p[0] = (unsigned char)((v >> 24) & 0xffU);
+    p[1] = (unsigned char)((v >> 16) & 0xffU);
+    p[2] = (unsigned char)((v >> 8) & 0xffU);
+    p[3] = (unsigned char)(v & 0xffU);
+}
+
+static size_t write_tzif_hdr_test(unsigned char *buf, char ver,
+                                  unsigned int isgmt, unsigned int isstd,
+                                  unsigned int leaps, unsigned int trans,
+                                  unsigned int types, unsigned int chars)
+{
+    memset(buf, 0, 44);
+    memcpy(buf, "TZif", 4);
+    buf[4] = (unsigned char)ver;
+    write_be32_tzif_test(buf + 20, isgmt);
+    write_be32_tzif_test(buf + 24, isstd);
+    write_be32_tzif_test(buf + 28, leaps);
+    write_be32_tzif_test(buf + 32, trans);
+    write_be32_tzif_test(buf + 36, types);
+    write_be32_tzif_test(buf + 40, chars);
+    return 44;
+}
+
+static icaltimezone *load_tzif_bytes_test(const char *zonedir, const char *name,
+                                          const unsigned char *data, size_t len)
+{
+    char path[256];
+    FILE *fp;
+    icaltimezone *tz;
+
+    snprintf(path, sizeof(path), "%s/%s", zonedir, name);
+    fp = fopen(path, "wb");
+    assert(fp != NULL);
+    if (len > 0) {
+        assert(fwrite(data, 1, len, fp) == len);
+    }
+    fclose(fp);
+
+    icaltimezone_free_builtin_timezones();
+    icaltimezone_set_system_zone_directory(zonedir);
+    icalerror_clear_errno();
+    tz = icaltimezone_get_builtin_timezone(name);
+    (void)unlink(path);
+    return tz;
+}
+
+static void test_tzif_oob_trans_idx(void)
+{
+    const bool estate = icalerror_get_errors_are_fatal();
+    const bool builtin = icaltimezone_get_builtin_tzdata();
+    const char *zonedir = "test-tzif-oob-idx";
+    unsigned char buf[128];
+    size_t n;
+
+    icalerror_set_errors_are_fatal(false);
+    icaltimezone_set_builtin_tzdata(false);
+    (void)mkdir(zonedir, 0755);
+
+    /* typecnt is 1, but trans_idx[0] is 10 (< (1 + 2) * sizeof(ttinfo)) */
+    n = write_tzif_hdr_test(buf, 0, 0, 0, 0, 1, 1, 4);
+    write_be32_tzif_test(buf + n, 0);
+    n += 4;
+    buf[n++] = 10;
+    memset(buf + n, 0, 6);
+    n += 6;
+    memcpy(buf + n, "UTC\0", 4);
+    n += 4;
+
+    ok("out-of-bounds TZif transition type index is rejected",
+       (load_tzif_bytes_test(zonedir, "oob-trans-idx", buf, n) == NULL));
+
+    icaltimezone_free_builtin_timezones();
+    icaltimezone_set_system_zone_directory(NULL);
+    icaltimezone_set_builtin_tzdata(builtin);
+    icalerror_set_errors_are_fatal(estate);
+}
+
 static void test_tzid_with_utc_time(void)
 {
     const char *strcomp =
@@ -10202,6 +10281,7 @@ int main(int argc, const char *argv[])
     test_run("Test setting/unsetting zoneinfo dir", test_zoneinfo_stuff, do_test, do_header);
     test_run("Test system Etc zones", test_system_etc_zones, do_test, do_header);
     test_run("Test TZID path traversal is rejected", test_tzid_path_traversal, do_test, do_header);
+    test_run("Test out-of-bounds TZif transition type index is rejected", test_tzif_oob_trans_idx, do_test, do_header);
     test_run("Test TZID with UTC time", test_tzid_with_utc_time, do_test, do_header);
     test_run("Test RECURRENCE-ID TZID", test_recur_tzid, do_test, do_header);
     test_run("Test kind_to_string", test_kind_to_string, do_test, do_header);
