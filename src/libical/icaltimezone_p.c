@@ -205,13 +205,19 @@ static char *parse_posix_zone(char *p, ttinfo *type)
     }
 
     /* Zone offset: hh[:mm[:ss]] */
-    type->gmtoff = strtol(p, &p, 10) * -3600; /* sign of offset is reversed */
+    /* The sign applies to the whole offset, so read it before the hours */
+    const bool is_east = *p == '-'; /* sign of offset is reversed */
+    if (*p == '-' || *p == '+') {
+        p++;
+    }
+    long offset = strtol(p, &p, 10) * 3600;
     if (*p == ':') {
-        type->gmtoff += strtol(++p, &p, 10) * 60;
+        offset += strtol(++p, &p, 10) * 60;
     }
     if (*p == ':') {
-        type->gmtoff += strtol(++p, &p, 10);
+        offset += strtol(++p, &p, 10);
     }
+    type->gmtoff = is_east ? offset : -offset;
     return p;
 }
 

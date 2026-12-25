@@ -6670,6 +6670,35 @@ static void test_tzid_path_traversal(void)
     icalerror_set_errors_are_fatal(estate);
 }
 
+/* The sign of a TZ string offset applies to its minutes as well */
+static void test_tz_string_offset_minutes(void)
+{
+    const bool builtin = icaltimezone_get_builtin_tzdata();
+    const bool estate = icalerror_get_errors_are_fatal();
+
+    icaltimezone_set_builtin_tzdata(false);
+    icaltimezone_free_builtin_timezones();
+    icaltimezone_set_system_zone_directory(TEST_DATADIR);
+    icalerror_set_errors_are_fatal(false); // there is no zone.tab
+
+    /* The last transition in this file is in 2007. After that, the offsets
+       come from its TZ string "NST3:30NDT,M3.2.0,M11.1.0". */
+    icaltimezone *zone = icaltimezone_get_builtin_timezone("tzif-west");
+    ok("tzif-west loads", (zone != NULL));
+    if (zone) {
+        struct icaltimetype winter = icaltime_from_string("20260115T120000");
+        struct icaltimetype summer = icaltime_from_string("20260715T120000");
+
+        int_is("standard time offset", icaltimezone_get_utc_offset(zone, &winter, NULL), -12600);
+        int_is("daylight time offset", icaltimezone_get_utc_offset(zone, &summer, NULL), -9000);
+    }
+
+    icaltimezone_free_builtin_timezones();
+    icaltimezone_set_system_zone_directory(NULL);
+    icaltimezone_set_builtin_tzdata(builtin);
+    icalerror_set_errors_are_fatal(estate);
+}
+
 static void test_tzid_with_utc_time(void)
 {
     const char *strcomp =
@@ -10202,6 +10231,7 @@ int main(int argc, const char *argv[])
     test_run("Test setting/unsetting zoneinfo dir", test_zoneinfo_stuff, do_test, do_header);
     test_run("Test system Etc zones", test_system_etc_zones, do_test, do_header);
     test_run("Test TZID path traversal is rejected", test_tzid_path_traversal, do_test, do_header);
+    test_run("Test TZ string offset with minutes", test_tz_string_offset_minutes, do_test, do_header);
     test_run("Test TZID with UTC time", test_tzid_with_utc_time, do_test, do_header);
     test_run("Test RECURRENCE-ID TZID", test_recur_tzid, do_test, do_header);
     test_run("Test kind_to_string", test_kind_to_string, do_test, do_header);
