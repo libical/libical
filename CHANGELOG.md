@@ -19,6 +19,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
     occurrence (time standing still or `ICAL_LIMIT_RECURRENCE_SEARCH` reached), instead of a
     time that doesn't match the rule (e.g. `FREQ=DAILY;BYMONTH=2;BYMONTHDAY=30` returned dates
     in 2299 and 2573, and `FREQ=HOURLY;INTERVAL=2;BYHOUR=9` returned 2582-01-01 forever).
+  - Limit yearly `BYYEARDAY` occurrences to explicit `BYMONTHDAY` values, including negative
+    month-day values, so leap-day and other yearly intersections produce the expected occurrences.
   - Fix `icaltimezone_get_builtin_timezone()` from several threads for a zone that zone.tab
     does not list (e.g. `Etc/GMT+1`). Such a lookup appends to the builtin timezone table, and it
     did so without the builtin lock: lookups could crash, return another zone, or add a zone twice.
@@ -31,6 +33,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - libicalss:
   - Fix a NULL pointer dereference in `icalgauge_new_from_sql()` when the WHERE keyword is not
     followed by a condition (e.g. `SELECT * FROM VEVENT WHERE`).
+
+- Buildsystem changes:
+  - Fix: targets always being executed, regardless of file modifications.
+    This was a regression introduced in v4.0.9 to fix the -Wauthor warnings.
 
 ## [4.0.9] - 2026-12-07
 

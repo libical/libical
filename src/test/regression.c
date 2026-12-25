@@ -5273,6 +5273,22 @@ static void test_value_from_string(void)
     icalproperty_set_value_from_string(p, "0.0;a", "GEO");
     str_is("summary geo value", icalproperty_as_ical_string(p), "SUMMARY:foo\r\n");
     icalproperty_free(p);
+
+    /* INTEGER values outside the int range must be rejected, not truncated */
+    icalvalue *v = icalvalue_new_from_string(ICAL_INTEGER_VALUE, "2147483647");
+    ok("integer INT_MAX parsed", v != NULL);
+    int_is("integer INT_MAX value", icalvalue_get_integer(v), 2147483647);
+    icalvalue_free(v);
+    v = icalvalue_new_from_string(ICAL_INTEGER_VALUE, "-2147483648");
+    ok("integer INT_MIN parsed", v != NULL);
+    int_is("integer INT_MIN value", icalvalue_get_integer(v), -2147483647 - 1);
+    icalvalue_free(v);
+    ok("integer above INT_MAX rejected",
+       icalvalue_new_from_string(ICAL_INTEGER_VALUE, "2147483648") == NULL);
+    ok("integer wrapping to small value rejected",
+       icalvalue_new_from_string(ICAL_INTEGER_VALUE, "4294967297") == NULL);
+    ok("integer below INT_MIN rejected",
+       icalvalue_new_from_string(ICAL_INTEGER_VALUE, "-2147483649") == NULL);
 }
 
 static void test_value_parameter(void)
@@ -6096,6 +6112,97 @@ static void test_vcal_rrule_bad_interval(void)
         event = icalcomponent_get_first_component(comp, ICAL_VEVENT_COMPONENT);
         ok("bad interval does not become an RRULE",
            (event != 0 && icalcomponent_get_first_property(event, ICAL_RRULE_PROPERTY) == 0));
+
+        icalcomponent_free(comp);
+    }
+}
+
+static void test_vcal_rrule_bad_count(void)
+{
+    /* A COUNT larger than INT_MAX overflowed the int recur->count
+       while parsing. It must be rejected, not wrapped. */
+    static const char *rules[] = {"D1 #2147483648", "D1 #99999999999999999999"};
+    static const struct {
+        const char *rule;
+        const char *want;
+    } valid[] = {
+        {"D1 #5", "FREQ=DAILY;COUNT=5"},
+        {"D1 #2147483647", "FREQ=DAILY;COUNT=2147483647"},
+    };
+    size_t i;
+
+    for (i = 0; i < sizeof(rules) / sizeof(rules[0]); i++) {
+        char str[256];
+        VObject *vcal;
+        icalcomponent *comp, *event;
+
+        snprintf(str, sizeof(str),
+                 "BEGIN:VCALENDAR\r\n"
+                 "VERSION:1.0\r\n"
+                 "BEGIN:VEVENT\r\n"
+                 "DTSTART:20020101T100000\r\n"
+                 "RRULE:%s\r\n"
+                 "END:VEVENT\r\n"
+                 "END:VCALENDAR\r\n",
+                 rules[i]);
+
+        vcal = Parse_MIME(str, (unsigned long)strlen(str));
+        ok("Parsing vCal with an overflowing RRULE COUNT", (vcal != 0));
+        if (!vcal) {
+            continue;
+        }
+
+        comp = icalvcal_convert(vcal);
+        cleanVObject(vcal);
+        ok("Converting to ical component", (comp != 0));
+        if (!comp) {
+            continue;
+        }
+
+        event = icalcomponent_get_first_component(comp, ICAL_VEVENT_COMPONENT);
+        ok("overflowing COUNT does not become an RRULE",
+           (event != 0 && icalcomponent_get_first_property(event, ICAL_RRULE_PROPERTY) == 0));
+
+        icalcomponent_free(comp);
+    }
+
+    /* Counts up to INT_MAX must still convert with the correct COUNT. */
+    for (i = 0; i < sizeof(valid) / sizeof(valid[0]); i++) {
+        char str[256];
+        VObject *vcal;
+        icalcomponent *comp, *event;
+        icalproperty *prop;
+
+        snprintf(str, sizeof(str),
+                 "BEGIN:VCALENDAR\r\n"
+                 "VERSION:1.0\r\n"
+                 "BEGIN:VEVENT\r\n"
+                 "DTSTART:20020101T100000\r\n"
+                 "RRULE:%s\r\n"
+                 "END:VEVENT\r\n"
+                 "END:VCALENDAR\r\n",
+                 valid[i].rule);
+
+        vcal = Parse_MIME(str, (unsigned long)strlen(str));
+        ok("Parsing vCal with a valid RRULE COUNT", (vcal != 0));
+        if (!vcal) {
+            continue;
+        }
+
+        comp = icalvcal_convert(vcal);
+        cleanVObject(vcal);
+        ok("Converting to ical component", (comp != 0));
+        if (!comp) {
+            continue;
+        }
+
+        event = icalcomponent_get_first_component(comp, ICAL_VEVENT_COMPONENT);
+        prop = event ? icalcomponent_get_first_property(event, ICAL_RRULE_PROPERTY) : 0;
+        ok("valid COUNT becomes an RRULE", (prop != 0));
+        if (prop) {
+            str_is("vCal RRULE COUNT",
+                   icalrecurrencetype_as_string(icalproperty_get_rrule(prop)), valid[i].want);
+        }
 
         icalcomponent_free(comp);
     }
@@ -9868,6 +9975,7 @@ int main(int argc, const char *argv[])
     test_run("Test vCal over-padded base64", test_vcal_base64_overpadded, do_test, do_header);
     test_run("Test vCal encoded value at end of input", test_vcal_encoded_value_eof, do_test, do_header);
     test_run("Test vCal RRULE bad interval", test_vcal_rrule_bad_interval, do_test, do_header);
+    test_run("Test vCal RRULE overflowing COUNT", test_vcal_rrule_bad_count, do_test, do_header);
     test_run("Test vCal RRULE BYDAY", test_vcal_rrule_byday, do_test, do_header);
     test_run("Test line breaks in unescaped values", test_value_line_break_injection, do_test, do_header);
     test_run("Test non-ASCII bytes in GEO values", test_geo_non_ascii, do_test, do_header);
