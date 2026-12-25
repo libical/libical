@@ -93,6 +93,19 @@
             }
         },
         {
+            "name": "ci-windows-vcpkg",
+            "inherits": "ci-windows",
+            "description": "CI: Windows with MSVC and dependencies from vcpkg, without GLib. vcpkg's iconv CMake wrapper reads uninitialized variables, so that warning is off",
+            "cacheVariables": {
+                "CMAKE_TOOLCHAIN_FILE": "$env{VCPKG_ROOT}/scripts/buildsystems/vcpkg.cmake",
+                "VCPKG_TARGET_TRIPLET": "x64-windows",
+                "VCPKG_MANIFEST_NO_DEFAULT_FEATURES": "ON"
+            },
+            "warnings": {
+                "uninitialized": false
+            }
+        },
+        {
             "name": "ci-ubuntu-sanitizers",
             "inherits": [
                 "ci",
@@ -168,6 +181,20 @@
                 "LIBICAL_GLIB_BUILD_DOCS": "False",
                 "LIBICAL_BUILD_TESTING_LONGRUNNING": "True",
                 "LIBICAL_BUILD_VZIC": "True"
+            }
+        },
+        {
+            "name": "ci-analysis",
+            "inherits": "dev",
+            "description": "CI: clang-tidy, with GLib, vzic, examples and builtin timezone data",
+            "cacheVariables": {
+                "LIBICAL_ENABLE_BUILTIN_TZDATA": "True",
+                "LIBICAL_GOBJECT_INTROSPECTION": "False",
+                "LIBICAL_GLIB_BUILD_DOCS": "False",
+                "LIBICAL_BUILD_DOCS": "False",
+                "LIBICAL_BUILD_EXAMPLES": "True",
+                "LIBICAL_BUILD_VZIC": "True",
+                "LIBICAL_JAVA_BINDINGS": "False"
             }
         }
     ],
