@@ -1673,6 +1673,62 @@ static void test_allocation_failures(void)
     }
 #endif
 
+    /* Ensure failed realloc in icalmemory_append_* does not inflate buf_size */
+    {
+        size_t buf_size = 8;
+        char *buf = icalmemory_new_buffer(buf_size);
+        char *pos = buf;
+
+        ok("allocated initial buffer for append_string failure test", buf != NULL);
+        if (buf) {
+            icalmemory_append_string(&buf, &pos, &buf_size, "abc");
+            testmalloc_set_max_successful_allocs(0);
+            icalerror_clear_errno();
+            icalmemory_append_string(&buf, &pos, &buf_size, "1234567890");
+            ok("append_string sets NEWFAILED on resize failure",
+               icalerrno == ICAL_NEWFAILED_ERROR);
+            int_is("append_string preserves buf_size on resize failure", (int)buf_size, 8);
+            str_is("append_string preserves content on resize failure", buf, "abc");
+
+            /* A follow-up append must still see the real buf_size and not overflow */
+            icalerror_clear_errno();
+            icalmemory_append_string(&buf, &pos, &buf_size, "defghi");
+            ok("subsequent append_string still fails safely on resize failure",
+               icalerrno == ICAL_NEWFAILED_ERROR);
+            int_is("subsequent append_string still preserves buf_size", (int)buf_size, 8);
+            str_is("subsequent append_string preserves content", buf, "abc");
+            testmalloc_set_max_successful_allocs(-1);
+            icalmemory_free_buffer(buf);
+        }
+    }
+
+    {
+        size_t buf_size = 4;
+        char *buf = icalmemory_new_buffer(buf_size);
+        char *pos = buf;
+
+        ok("allocated initial buffer for append_char failure test", buf != NULL);
+        if (buf) {
+            icalmemory_append_char(&buf, &pos, &buf_size, 'a');
+            icalmemory_append_char(&buf, &pos, &buf_size, 'b');
+            icalmemory_append_char(&buf, &pos, &buf_size, 'c');
+
+            testmalloc_set_max_successful_allocs(0);
+            icalerror_clear_errno();
+            icalmemory_append_char(&buf, &pos, &buf_size, 'd');
+            ok("append_char sets NEWFAILED on resize failure",
+               icalerrno == ICAL_NEWFAILED_ERROR);
+            int_is("append_char preserves buf_size on resize failure", (int)buf_size, 4);
+
+            icalmemory_append_encoded_string(&buf, &pos, &buf_size, "0123456789^\"");
+            icalmemory_append_decoded_string(&buf, &pos, &buf_size, "0123456789^n");
+            int_is("append_encoded/decoded preserve buf_size on resize failure", (int)buf_size, 4);
+            str_is("append_char preserves content on resize failure", buf, "abc");
+            testmalloc_set_max_successful_allocs(-1);
+            icalmemory_free_buffer(buf);
+        }
+    }
+
     icalerror_clear_errno();
     icalerror_set_errors_are_fatal(estate);
 }
@@ -2478,6 +2534,12 @@ static void test_duration(void)
     }
     str_is("PT4424400S", icaldurationtype_as_ical_string(d), "PT4424400S");
 
+    d = icalduration_from_times(icaltime_from_string("20261218"), icaltime_from_string("20261216"));
+    str_is("later DATE minus earlier DATE", icaldurationtype_as_ical_string(d), "P2D");
+
+    d = icalduration_from_times(icaltime_from_string("20261216"), icaltime_from_string("20261218"));
+    str_is("earlier DATE minus later DATE", icaldurationtype_as_ical_string(d), "-P2D");
+
     // overflow durations
     // all of these tests should return 0 and set icalerrno to ICAL_MALFORMEDDATA_ERROR.
     icalerror_set_errors_are_fatal(false);
@@ -2501,7 +2563,39 @@ static void test_duration(void)
 
         snprintf(msg, sizeof(msg), "%s is malformed", tests[i]);
         ok(msg, icalerrno == ICAL_MALFORMEDDATA_ERROR);
+
+        // Extending or normalizing an overflow duration must also fail
+        // instead of overflowing an int time field or wrapping unsigned
+        // arithmetic. All buffers here are static or zero-initialised
+        // by the library constructors.
+        icalerror_set_errno(ICAL_NO_ERROR);
+        snprintf(msg, sizeof(msg), "%s extend is null time", tests[i]);
+        ok(msg, icaltime_is_null_time(icalduration_extend(
+                    icaltime_from_string("20260101T120000"), d)));
+        snprintf(msg, sizeof(msg), "%s extend is malformed", tests[i]);
+        ok(msg, icalerrno == ICAL_MALFORMEDDATA_ERROR);
+
+        icalerror_set_errno(ICAL_NO_ERROR);
+        snprintf(msg, sizeof(msg), "%s normalize is bad duration", tests[i]);
+        ok(msg, icaldurationtype_is_bad_duration(icaldurationtype_normalize(d)));
+        snprintf(msg, sizeof(msg), "%s normalize is malformed", tests[i]);
+        ok(msg, icalerrno == ICAL_MALFORMEDDATA_ERROR);
     }
+
+    // Valid durations still extend normally.
+    {
+        struct icaltimetype extended = icalduration_extend(
+            icaltime_from_string("20260101T120000"),
+            icaldurationtype_from_string("P1D"));
+        ok("P1D extend is not null time", !icaltime_is_null_time(extended));
+        int_is("P1D extend day", extended.day, 2);
+        int_is("P1D extend hour", extended.hour, 12);
+    }
+
+    // INT_MIN must not overflow when negated in from_seconds.
+    d = icaldurationtype_from_seconds(-2147483647 - 1);
+    ok("from_seconds INT_MIN is negative", d.is_neg == 1);
+    ok("from_seconds INT_MIN magnitude", d.seconds == 2147483648U);
 
     // illegal durations
     // all of these tests should return 0 and set icalerrno to ICAL_MALFORMEDDATA_ERROR.
@@ -4239,6 +4333,17 @@ static void test_gauge_sql(void)
     }
 
     icalgauge_free(g);
+
+    /* A WHERE without any condition used to dereference a NULL pointer */
+    str = "SELECT * FROM VEVENT WHERE";
+
+    g = icalgauge_new_from_sql(str, 0);
+    ok(str, (g != NULL));
+    if (VERBOSE) {
+        icalgauge_dump(g);
+    }
+
+    icalgauge_free(g);
 }
 
 static void test_gauge_compare(void)
@@ -4615,7 +4720,7 @@ static void test_fileset(void)
 
 static void test_fileset_safe_save_backup(void)
 {
-#if defined(HAVE_UNLINK) && !defined(_WIN32)
+#if defined(HAVE_UNLINK) && !defined(_WIN32) //krazy:exclude=cpp
     const char *path = "test_fileset_backup.ics";
     const char *backup = "test_fileset_backup.ics.bak";
     const char *other = "test_fileset_backup.other";
@@ -5141,9 +5246,9 @@ static void test_langbind(void)
     icalcomponent_free(c);
 
     /* newlines are dropped from the value, including a trailing one */
-    p = icalproperty_new_url("http://a\n\nb\n");
+    p = icalproperty_new_url("https://a\n\nb\n");
     ok("eval_string drops newlines",
-       strstr(icallangbind_property_eval_string(p, ":"), ", 'value':'http://ab'") != NULL);
+       strstr(icallangbind_property_eval_string(p, ":"), ", 'value':'https://ab'") != NULL);
     icalproperty_free(p);
 }
 
@@ -5200,6 +5305,22 @@ static void test_value_from_string(void)
     icalproperty_set_value_from_string(p, "0.0;a", "GEO");
     str_is("summary geo value", icalproperty_as_ical_string(p), "SUMMARY:foo\r\n");
     icalproperty_free(p);
+
+    /* INTEGER values outside the int range must be rejected, not truncated */
+    icalvalue *v = icalvalue_new_from_string(ICAL_INTEGER_VALUE, "2147483647");
+    ok("integer INT_MAX parsed", v != NULL);
+    int_is("integer INT_MAX value", icalvalue_get_integer(v), 2147483647);
+    icalvalue_free(v);
+    v = icalvalue_new_from_string(ICAL_INTEGER_VALUE, "-2147483648");
+    ok("integer INT_MIN parsed", v != NULL);
+    int_is("integer INT_MIN value", icalvalue_get_integer(v), -2147483647 - 1);
+    icalvalue_free(v);
+    ok("integer above INT_MAX rejected",
+       icalvalue_new_from_string(ICAL_INTEGER_VALUE, "2147483648") == NULL);
+    ok("integer wrapping to small value rejected",
+       icalvalue_new_from_string(ICAL_INTEGER_VALUE, "4294967297") == NULL);
+    ok("integer below INT_MIN rejected",
+       icalvalue_new_from_string(ICAL_INTEGER_VALUE, "-2147483649") == NULL);
 }
 
 static void test_value_parameter(void)
@@ -5953,6 +6074,53 @@ static void test_vcal_utf8(void) // https://github.com/libical/libical/issues/35
     fprintf(stderr, "count is %d\n", count);
     cleanVObject(vtop);
 }
+
+static void test_vcal_utf8_long_value(void)
+{
+    /* A value of 255 or more ASCII characters takes the reduced initial
+       allocation path in fakeUnicode() and must be converted in full. */
+    enum
+    {
+        VALUE_LEN = 1000
+    };
+    char *card = calloc(1, VALUE_LEN + 64);
+    ok("Allocating long vCal test card", (card != NULL));
+    if (!card) {
+        return;
+    }
+    strcpy(card, "BEGIN:VCARD\nVERSION:2.1\nFN:");
+    size_t prefix_len = strlen(card);
+    memset(card + prefix_len, 'A', VALUE_LEN);
+    strcpy(card + prefix_len + VALUE_LEN, "\nEND:VCARD\n");
+
+    VObject *vtop = Parse_MIME(card, (unsigned long)strlen(card));
+    ok("Parsing vCal with a long value", (vtop != 0));
+    int found = 0;
+    if (vtop) {
+        VObjectIterator t;
+        for (initPropIterator(&t, vtop); moreIteration(&t);) {
+            VObject *v = nextVObject(&t);
+            if (strcmp(vObjectName(v), VCFullNameProp) == 0) {
+                const wchar_t *s = vObjectUStringZValue(v);
+                found = 1;
+                ok("Long vCal value is present", (s != NULL));
+                if (s) {
+                    int intact = 1;
+                    for (int i = 0; i < VALUE_LEN; i++) {
+                        if (s[i] != L'A') {
+                            intact = 0;
+                            break;
+                        }
+                    }
+                    ok("Long vCal value converted in full", intact && s[VALUE_LEN] == L'\0');
+                }
+            }
+        }
+        cleanVObject(vtop);
+    }
+    ok("Long vCal FN property found", found);
+    free(card);
+}
 #endif
 
 static void test_geo_non_ascii(void)
@@ -6085,6 +6253,97 @@ static void test_vcal_rrule_bad_interval(void)
         event = icalcomponent_get_first_component(comp, ICAL_VEVENT_COMPONENT);
         ok("bad interval does not become an RRULE",
            (event != 0 && icalcomponent_get_first_property(event, ICAL_RRULE_PROPERTY) == 0));
+
+        icalcomponent_free(comp);
+    }
+}
+
+static void test_vcal_rrule_bad_count(void)
+{
+    /* A COUNT larger than INT_MAX overflowed the int recur->count
+       while parsing. It must be rejected, not wrapped. */
+    static const char *rules[] = {"D1 #2147483648", "D1 #99999999999999999999"};
+    static const struct {
+        const char *rule;
+        const char *want;
+    } valid[] = {
+        {"D1 #5", "FREQ=DAILY;COUNT=5"},
+        {"D1 #2147483647", "FREQ=DAILY;COUNT=2147483647"},
+    };
+    size_t i;
+
+    for (i = 0; i < sizeof(rules) / sizeof(rules[0]); i++) {
+        char str[256];
+        VObject *vcal;
+        icalcomponent *comp, *event;
+
+        snprintf(str, sizeof(str),
+                 "BEGIN:VCALENDAR\r\n"
+                 "VERSION:1.0\r\n"
+                 "BEGIN:VEVENT\r\n"
+                 "DTSTART:20020101T100000\r\n"
+                 "RRULE:%s\r\n"
+                 "END:VEVENT\r\n"
+                 "END:VCALENDAR\r\n",
+                 rules[i]);
+
+        vcal = Parse_MIME(str, (unsigned long)strlen(str));
+        ok("Parsing vCal with an overflowing RRULE COUNT", (vcal != 0));
+        if (!vcal) {
+            continue;
+        }
+
+        comp = icalvcal_convert(vcal);
+        cleanVObject(vcal);
+        ok("Converting to ical component", (comp != 0));
+        if (!comp) {
+            continue;
+        }
+
+        event = icalcomponent_get_first_component(comp, ICAL_VEVENT_COMPONENT);
+        ok("overflowing COUNT does not become an RRULE",
+           (event != 0 && icalcomponent_get_first_property(event, ICAL_RRULE_PROPERTY) == 0));
+
+        icalcomponent_free(comp);
+    }
+
+    /* Counts up to INT_MAX must still convert with the correct COUNT. */
+    for (i = 0; i < sizeof(valid) / sizeof(valid[0]); i++) {
+        char str[256];
+        VObject *vcal;
+        icalcomponent *comp, *event;
+        icalproperty *prop;
+
+        snprintf(str, sizeof(str),
+                 "BEGIN:VCALENDAR\r\n"
+                 "VERSION:1.0\r\n"
+                 "BEGIN:VEVENT\r\n"
+                 "DTSTART:20020101T100000\r\n"
+                 "RRULE:%s\r\n"
+                 "END:VEVENT\r\n"
+                 "END:VCALENDAR\r\n",
+                 valid[i].rule);
+
+        vcal = Parse_MIME(str, (unsigned long)strlen(str));
+        ok("Parsing vCal with a valid RRULE COUNT", (vcal != 0));
+        if (!vcal) {
+            continue;
+        }
+
+        comp = icalvcal_convert(vcal);
+        cleanVObject(vcal);
+        ok("Converting to ical component", (comp != 0));
+        if (!comp) {
+            continue;
+        }
+
+        event = icalcomponent_get_first_component(comp, ICAL_VEVENT_COMPONENT);
+        prop = event ? icalcomponent_get_first_property(event, ICAL_RRULE_PROPERTY) : 0;
+        ok("valid COUNT becomes an RRULE", (prop != 0));
+        if (prop) {
+            str_is("vCal RRULE COUNT",
+                   icalrecurrencetype_as_string(icalproperty_get_rrule(prop)), valid[i].want);
+        }
 
         icalcomponent_free(comp);
     }
@@ -6371,6 +6630,40 @@ static void test_zoneinfo_stuff(void)
     putenv(tzdir);
 #endif
     icaltimezone_set_system_zone_directory(NULL);
+}
+
+static void test_system_etc_zones(void)
+{
+    const bool builtin = icaltimezone_get_builtin_tzdata();
+    icaltimezone_free_builtin_timezones();
+    icaltimezone_set_builtin_tzdata(false);
+    icaltimezone_set_system_zone_directory("test-zoneinfo");
+
+    icalarray *zones = icaltimezone_get_builtin_timezones();
+    int utc = 0;
+    int gmt = 0;
+    int zulu = 0;
+    for (size_t i = 0; i < zones->num_elements; i++) {
+        icaltimezone *zone = icalarray_element_at(zones, i);
+        const char *location = icaltimezone_get_location(zone);
+        if (strcmp(location, "Etc/GMT+12") == 0) {
+            gmt++;
+            ok("enumerated Etc zone loads", icaltimezone_get_component(zone) != NULL);
+        } else if (strcmp(location, "Etc/UTC") == 0) {
+            utc++;
+        } else if (strcmp(location, "Etc/Zulu") == 0) {
+            zulu++;
+            ok("enumerated Etc alias loads", icaltimezone_get_component(zone) != NULL);
+        }
+    }
+    int_is("include an installed Etc zone missing from zone.tab", gmt, 1);
+    int_is("do not duplicate an existing Etc zone", utc, 1);
+    int_is("include an installed Etc alias", zulu, 1);
+    ok("omit unavailable zones", zones->num_elements == 3);
+
+    icaltimezone_free_builtin_timezones();
+    icaltimezone_set_system_zone_directory(NULL);
+    icaltimezone_set_builtin_tzdata(builtin);
 }
 
 static void test_tzid_path_traversal(void)
@@ -9917,12 +10210,14 @@ int main(int argc, const char *argv[])
     test_run("Test vCal over-padded base64", test_vcal_base64_overpadded, do_test, do_header);
     test_run("Test vCal encoded value at end of input", test_vcal_encoded_value_eof, do_test, do_header);
     test_run("Test vCal RRULE bad interval", test_vcal_rrule_bad_interval, do_test, do_header);
+    test_run("Test vCal RRULE overflowing COUNT", test_vcal_rrule_bad_count, do_test, do_header);
     test_run("Test vCal RRULE BYDAY", test_vcal_rrule_byday, do_test, do_header);
     test_run("Test line breaks in unescaped values", test_value_line_break_injection, do_test, do_header);
     test_run("Test non-ASCII bytes in GEO values", test_geo_non_ascii, do_test, do_header);
     test_run("Test UTF-8 Handling", test_utf8, do_test, do_header);
 #if defined(HAVE_ICONV)
     test_run("Test vCal UTF-8 Handling", test_vcal_utf8, do_test, do_header);
+    test_run("Test vCal UTF-8 long value", test_vcal_utf8_long_value, do_test, do_header);
 #endif
     test_run("Test icaltime_compare UTC and zone handling", test_icaltime_compare_utc_zone, do_test, do_header);
     test_run("Test exclusion of recurrences as per r961", test_recurrenceexcluded, do_test,
@@ -9937,6 +10232,7 @@ int main(int argc, const char *argv[])
     test_run("Test comma in quoted value of x property", test_comma_in_quoted_value, do_test,
              do_header);
     test_run("Test setting/unsetting zoneinfo dir", test_zoneinfo_stuff, do_test, do_header);
+    test_run("Test system Etc zones", test_system_etc_zones, do_test, do_header);
     test_run("Test TZID path traversal is rejected", test_tzid_path_traversal, do_test, do_header);
     test_run("Test TZID with UTC time", test_tzid_with_utc_time, do_test, do_header);
     test_run("Test RECURRENCE-ID TZID", test_recur_tzid, do_test, do_header);

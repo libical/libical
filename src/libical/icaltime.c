@@ -643,7 +643,8 @@ bool icaltime_is_utc(const struct icaltimetype t)
 
 bool icaltime_is_null_time(const struct icaltimetype t)
 {
-    if (t.second + t.minute + t.hour + t.day + t.month + t.year == 0) {
+    if (t.second == 0 && t.minute == 0 && t.hour == 0 &&
+        t.day == 0 && t.month == 0 && t.year == 0) {
         return true;
     }
 
