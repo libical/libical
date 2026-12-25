@@ -35,6 +35,7 @@ macro(vcaltestme _name _srcs)
 endmacro()
 
 vcaltestme(testvcal testvcal.c)
+vcaltestme(vcal_parse_twice_leak vcal_parse_twice_leak.c)
 if(LIBICAL_CXX_BINDINGS)
   testme(vcal_parse_leaktest vcal_parse_leaktest.cpp)
 endif()
