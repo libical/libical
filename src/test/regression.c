@@ -8920,6 +8920,50 @@ static void test_independent_parser_limits(void)
     icalcomponent_free(comp);
     icallimit_set(ICAL_LIMIT_COMPONENT_NESTING_LEVELS, nesting_levels);
     icalerror_clear_errno();
+
+    /* Unknown/discarded parameters count toward ICAL_LIMIT_PARAMETERS,
+       so they cannot bypass the cap (issue #1560). */
+    {
+        const size_t parameter_limit = icallimit_get(ICAL_LIMIT_PARAMETERS);
+        const ical_unknown_token_handling handling =
+            ical_get_unknown_token_handling_setting();
+        const char *line = "BEGIN:VEVENT\r\n"
+                           "SUMMARY;AAA=1;BBB=2;LANGUAGE=en:hello\r\n"
+                           "END:VEVENT\r\n";
+        icalproperty *prop;
+
+        icallimit_set(ICAL_LIMIT_PARAMETERS, 2);
+        ical_set_unknown_token_handling_setting(ICAL_TREAT_AS_ERROR);
+        comp = icalcomponent_new_from_string(line);
+        ok("unknown parameters at cap parse", comp != NULL);
+        prop = icalcomponent_get_first_property(comp, ICAL_SUMMARY_PROPERTY);
+        ok("summary property present", prop != NULL);
+        ok("unknown parameters consume the parameter cap",
+           icalproperty_get_first_parameter(prop, ICAL_LANGUAGE_PARAMETER) == NULL);
+        icalcomponent_free(comp);
+
+        ical_set_unknown_token_handling_setting(ICAL_DISCARD_TOKEN);
+        comp = icalcomponent_new_from_string(line);
+        ok("discarded parameters at cap parse", comp != NULL);
+        prop = icalcomponent_get_first_property(comp, ICAL_SUMMARY_PROPERTY);
+        ok("discarded parameters consume the parameter cap",
+           icalproperty_get_first_parameter(prop, ICAL_LANGUAGE_PARAMETER) == NULL);
+        icalcomponent_free(comp);
+
+        /* Under the cap, parsing is unchanged. */
+        icallimit_set(ICAL_LIMIT_PARAMETERS, parameter_limit);
+        ical_set_unknown_token_handling_setting(ICAL_TREAT_AS_ERROR);
+        comp = icalcomponent_new_from_string(line);
+        ok("unknown parameters under cap parse", comp != NULL);
+        str_is("summary value under cap", icalcomponent_get_summary(comp), "hello");
+        prop = icalcomponent_get_first_property(comp, ICAL_SUMMARY_PROPERTY);
+        ok("known parameter kept under cap",
+           icalproperty_get_first_parameter(prop, ICAL_LANGUAGE_PARAMETER) != NULL);
+        icalcomponent_free(comp);
+
+        ical_set_unknown_token_handling_setting(handling);
+        icalerror_clear_errno();
+    }
 }
 
 static void test_icaldurationtype_normalize(void)
