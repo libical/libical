@@ -6670,6 +6670,47 @@ static void test_tzid_path_traversal(void)
     icalerror_set_errors_are_fatal(estate);
 }
 
+static void test_builtin_ics_path_traversal(void)
+{
+    const bool estate = icalerror_get_errors_are_fatal();
+    const bool builtin = icaltimezone_get_builtin_tzdata();
+    const char *strcomp =
+        "BEGIN:VTIMEZONE\r\n"
+        "TZID:evil\r\n"
+        "X-LIC-LOCATION:../2446\r\n"
+        "BEGIN:STANDARD\r\n"
+        "TZNAME:EVIL\r\n"
+        "DTSTART:19701101T020000\r\n"
+        "TZOFFSETFROM:-0400\r\n"
+        "TZOFFSETTO:-0500\r\n"
+        "END:STANDARD\r\n"
+        "END:VTIMEZONE\r\n";
+    icalcomponent *comp;
+    icaltimezone *zone, *copy;
+
+    icalerror_set_errors_are_fatal(false);
+    icaltimezone_set_builtin_tzdata(true);
+    /* ../2446.ics exists relative to this directory (test-data/2446.ics)
+       and contains a VTIMEZONE, so an unguarded load would succeed. */
+    icaltimezone_set_zone_directory(TEST_DATADIR "/tzif-dir");
+
+    comp = icalcomponent_new_from_string(strcomp);
+    zone = icaltimezone_new();
+    ok("parsed VTIMEZONE accepted", icaltimezone_set_component(zone, comp));
+
+    /* copy() clears the component, so using the copy reloads from the
+       location as a builtin .ics path. */
+    copy = icaltimezone_copy(zone);
+    ok("copy does not load .ics outside zone directory",
+       (icaltimezone_get_component(copy) == NULL));
+
+    icaltimezone_free(copy, 1);
+    icaltimezone_free(zone, 1);
+    icaltimezone_set_zone_directory(TEST_ZONEDIR);
+    icaltimezone_set_builtin_tzdata(builtin);
+    icalerror_set_errors_are_fatal(estate);
+}
+
 static void test_tzid_with_utc_time(void)
 {
     const char *strcomp =
@@ -10228,6 +10269,7 @@ int main(int argc, const char *argv[])
     test_run("Test setting/unsetting zoneinfo dir", test_zoneinfo_stuff, do_test, do_header);
     test_run("Test system Etc zones", test_system_etc_zones, do_test, do_header);
     test_run("Test TZID path traversal is rejected", test_tzid_path_traversal, do_test, do_header);
+    test_run("Test builtin .ics path traversal is rejected", test_builtin_ics_path_traversal, do_test, do_header);
     test_run("Test TZID with UTC time", test_tzid_with_utc_time, do_test, do_header);
     test_run("Test RECURRENCE-ID TZID", test_recur_tzid, do_test, do_header);
     test_run("Test kind_to_string", test_kind_to_string, do_test, do_header);
