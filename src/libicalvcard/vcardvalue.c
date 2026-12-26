@@ -463,9 +463,9 @@ static vcardvalue *vcardvalue_new_from_string_with_error(vcardvalue_kind kind,
 // NOLINTEND(bugprone-unchecked-string-to-number-conversion)
 #pragma GCC diagnostic pop
 
-        if (len && (len == nchar)) {
-            int utcoffset = (int)(hour * 3600 + min * 60);
-
+        const unsigned long tmpoffset = (hour * 3600UL) + (min * 60UL);
+        if (len && (len == nchar) && (tmpoffset <= INT_MAX)) {
+            int utcoffset = (int)tmpoffset;
             if (*sign == '-') {
                 utcoffset = -utcoffset;
             }
