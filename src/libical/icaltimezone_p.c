@@ -383,7 +383,7 @@ static void terminate_rrule(struct zone_context *zone)
    any ".." path component so a crafted TZID cannot escape that directory
    (CWE-22). Legitimate locations such as "America/New_York" contain '/',
    so only ".." segments and a leading separator are refused. */
-static bool icaltimezone_location_is_unsafe(const char *location)
+bool icaltimezone_location_is_unsafe(const char *location)
 {
     const char *p = location;
 
