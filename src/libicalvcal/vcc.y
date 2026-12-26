@@ -144,6 +144,7 @@ static char lexGetc_(void);
 static char* lexGetDataFromBase64(void);
 static char* lexGetQuotedPrintable(void);
 static char* lexGetWord(void);
+static char* lexGetQuotedWord(void);
 static int lexLookahead(void);
 static char* lexLookaheadWord(void);
 static void lexPopMode(int top);
@@ -494,6 +495,8 @@ struct LexBuf {
     unsigned long strsLen;
         /* strings made by lexStr() that nobody has released yet */
     struct LexStrItem *strItems;
+        /* the last token was EQ, so a parameter value comes next */
+    int afterEq;
     } lexBuf;
 
 static void lexPushMode(enum LexMode mode)
@@ -671,6 +674,37 @@ static char* lexGetWord() {
     return lexStr();
     }
 
+/* Read a parameter value in double quotes (RFC 6350 section 5). The quotes are
+   not part of the value, which may contain ';', ':' and ','. Returns 0 if the
+   closing quote is missing. */
+static char* lexGetQuotedWord() {
+    int c;
+    lexClearToken();
+    lexSkipLookahead(); /* the opening quote */
+    c = lexLookahead();
+    while (c != '"') {
+        if (c == ((char) EOF))
+            return 0;
+        if (c == '\n') {
+            /* allow a folded line, but nothing else */
+            lexSkipLookahead();
+            ++mime_lineNum;
+            c = lexLookahead();
+            if (c != ' ' && c != '\t')
+                return 0;
+            lexSkipLookahead();
+            c = lexLookahead();
+            continue;
+            }
+        lexAppendc(c);
+        lexSkipLookahead();
+        c = lexLookahead();
+        }
+    lexSkipLookahead(); /* the closing quote */
+    lexAppendc(0);
+    return lexStr();
+    }
+
 static void lexPushLookaheadc(int c) {
     int putptr;
     /* can't putback EOF, because it never leaves lookahead buffer */
@@ -817,6 +851,7 @@ void initLex(const char *inputstring, unsigned long inputlen, FILE *inputfile)
     lexBuf.strs = (char*)malloc(MAXTOKEN);
     lexBuf.strsLen = 0;
     lexBuf.strItems = 0;
+    lexBuf.afterEq = 0;
 
     }
 
@@ -1158,6 +1193,8 @@ int yylex() {
         }
     else {
         /* normal mode */
+        int afterEq = lexBuf.afterEq;
+        lexBuf.afterEq = 0;
         while (1) {
             int c = lexGetc();
             switch(c) {
@@ -1178,6 +1215,7 @@ int yylex() {
                     return SEMICOLON;
                 case '=':
                     DBG_(("db: EQ\n"));
+                    lexBuf.afterEq = 1;
                     return EQ;
                 /* ignore whitespace in this mode */
                 case '\t':
@@ -1203,6 +1241,22 @@ int yylex() {
                             DBG_(("db: ID '%s'\n", t));
                             return ID;
                             }
+                        }
+                    else if (afterEq && c == '"') {
+                        /* a quoted parameter value (RFC 6350 section 5) */
+                        char *t = lexGetQuotedWord();
+                        if (!t) return 0;
+                        DBG_(("db: ID '%s'\n", t));
+                        yylval.str = t;
+                        return ID;
+                        }
+                    else if (afterEq && !iscntrl((unsigned char)c)) {
+                        /* a parameter value that does not start with a
+                           letter, such as the 1 in PREF=1 */
+                        char *t = lexGetWord();
+                        DBG_(("db: ID '%s'\n", t));
+                        yylval.str = t;
+                        return ID;
                         }
                     else {
                         /* unknown token */
