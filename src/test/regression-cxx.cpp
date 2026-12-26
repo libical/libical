@@ -181,6 +181,25 @@ void test_cxx(void)
     ok("Reject update from a different kind", !updated.update(todo, false));
     ok("Reject addition from a different kind", !added.add(todo));
 
+    // Unset string properties: the C getters return NULL, so the C++
+    // wrappers must return an empty string instead of constructing a
+    // std::string from NULL (issue #1578).
+    {
+        const bool estate = icalerror_get_errors_are_fatal();
+        icalerror_set_errors_are_fatal(false);
+        ICalProperty unsetTzid(ICAL_TZID_PROPERTY);
+        str_is("Unset TZID is empty", unsetTzid.get_tzid().c_str(), "");
+        unsetTzid.set_tzid(string("America/Los_Angeles"));
+        str_is("Set TZID round-trips", unsetTzid.get_tzid().c_str(), "America/Los_Angeles");
+
+        ICalProperty unsetSummary(ICAL_SUMMARY_PROPERTY);
+        str_is("Unset SUMMARY is empty", unsetSummary.get_summary().c_str(), "");
+        ICalProperty unsetUid(ICAL_UID_PROPERTY);
+        str_is("Unset UID is empty", unsetUid.get_uid().c_str(), "");
+        icalerror_set_errors_are_fatal(estate);
+        icalerror_clear_errno();
+    }
+
     int caughtException = 0;
     try {
         icalerrno = ICAL_NO_ERROR;
