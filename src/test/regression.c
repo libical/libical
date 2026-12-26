@@ -6091,6 +6091,55 @@ static void test_vcal_utf8_long_value(void)
 }
 #endif
 
+static void test_vcal_param_values(void)
+{
+    /* Parameter values that start with a digit, or that are quoted
+       (RFC 6350 section 5), used to make Parse_MIME() fail.
+       See https://github.com/libical/libical/issues/488 and #490 */
+    const char *str =
+        "BEGIN:VCARD\r\n"
+        "VERSION:4.0\r\n"
+        "FN:Rene van der Harten\r\n"
+        "N;SORT-AS=\"Harten,Rene\":van der Harten;Rene,J.;Sir;R.D.O.N.\r\n"
+        "EMAIL;PREF=1:rene@example.com\r\n"
+        "NOTE;X-PARAM=\"a;b:c\":hello\r\n"
+        "END:VCARD\r\n";
+
+    VObject *const vcard = Parse_MIME(str, (unsigned long)strlen(str));
+    ok("Parsing vCard with digit and quoted parameter values", (vcard != 0));
+    if (vcard) {
+        VObject *prop, *attr;
+
+        prop = isAPropertyOf(vcard, VCNameProp);
+        attr = prop ? isAPropertyOf(prop, "SORT-AS") : NULL;
+        str_is("quoted SORT-AS value", attr ? vObjectStringZValue(attr) : "", "Harten,Rene");
+
+        prop = isAPropertyOf(vcard, VCEmailAddressProp);
+        attr = prop ? isAPropertyOf(prop, "PREF") : NULL;
+        str_is("PREF value", attr ? vObjectStringZValue(attr) : "", "1");
+
+        prop = isAPropertyOf(vcard, VCNoteProp);
+        attr = prop ? isAPropertyOf(prop, "X-PARAM") : NULL;
+        str_is("quoted value with ';' and ':'", attr ? vObjectStringZValue(attr) : "", "a;b:c");
+
+        /* a value that needs quotes is quoted again when written out */
+        int len = 0;
+        char *out = writeMemVObject(NULL, &len, vcard);
+        ok("Writing the vCard", (out != NULL));
+        if (out) {
+            ok("Written vCard quotes the value with ';' and ':'",
+               strstr(out, "X-PARAM=\"a;b:c\":") != NULL);
+            VObject *again = Parse_MIME(out, (unsigned long)strlen(out));
+            ok("Parsing the written vCard again", (again != 0));
+            if (again) {
+                cleanVObject(again);
+            }
+            free(out);
+        }
+        cleanVObject(vcard);
+    }
+}
+
 static void test_geo_non_ascii(void)
 {
     /* Bytes >= 0x80 must not reach isspace()/isdigit() as negative values */
@@ -10206,6 +10255,7 @@ int main(int argc, const char *argv[])
     test_run("Test vCal RRULE bad interval", test_vcal_rrule_bad_interval, do_test, do_header);
     test_run("Test vCal RRULE overflowing COUNT", test_vcal_rrule_bad_count, do_test, do_header);
     test_run("Test vCal RRULE BYDAY", test_vcal_rrule_byday, do_test, do_header);
+    test_run("Test vCal parameter values", test_vcal_param_values, do_test, do_header);
     test_run("Test line breaks in unescaped values", test_value_line_break_injection, do_test, do_header);
     test_run("Test non-ASCII bytes in GEO values", test_geo_non_ascii, do_test, do_header);
     test_run("Test UTF-8 Handling", test_utf8, do_test, do_header);
