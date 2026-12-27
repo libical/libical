@@ -54,6 +54,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
     sign or a field that is too short is an error now. `20260101T10101Z` was read as the floating
     time 20260101T101001.
 
+- libicalvcard:
+  - `vcardtime_from_string()` only accepts two digits for the day after `YYYY-MM-` and for the minutes
+    and seconds after a colon. `2026-01--5` was read as day -5.
+
 - libicalss:
   - Fix a NULL pointer dereference in `icalgauge_new_from_sql()` when the WHERE keyword is not
     followed by a condition (e.g. `SELECT * FROM VEVENT WHERE`).

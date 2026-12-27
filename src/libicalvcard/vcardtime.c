@@ -16,6 +16,7 @@
 #endif
 
 #include "vcardtime.h"
+#include "icaldigits_p.h"
 #include "icalmemory.h"
 #include "icaltime.h"
 
@@ -293,7 +294,7 @@ const char *vcardtime_as_vcard_string(const vcardtimetype t, unsigned flags)
 
 #define num_digits(s) strspn(s, "0123456789")
 
-static const char *sscanf_date(const char *str, vcardtimetype *t)
+static const char *parse_date(const char *str, vcardtimetype *t)
 {
     /*
       date = year    [month  day]
@@ -301,116 +302,93 @@ static const char *sscanf_date(const char *str, vcardtimetype *t)
            / "--"     month [day]
            / "--"      "-"   day
     */
-    const char *month;
-    size_t ndig;
-    int nchar = 0;
-    char *newstr;
-
-    // NOLINTBEGIN(bugprone-unchecked-string-to-number-conversion)
     if (!str || !*str) {
         /* empty string */
         return NULL;
-    } else if (!strncmp(str, "--", 2)) {
-        month = str + 2;
-        if (*month == '-') {
-            ndig = num_digits(month + 1);
+    }
 
-            if (ndig == 2) {
-                sscanf(str, "---%2u%n", (unsigned *)&t->day, &nchar);
-            }
-        } else {
-            ndig = num_digits(month);
-
-            if (ndig == 4) {
-                sscanf(str, "--%2u%2u%n",
-                       (unsigned *)&t->month, (unsigned *)&t->day, &nchar);
-            } else if (ndig == 2) {
-                sscanf(str, "--%2u%n", (unsigned *)&t->month, &nchar);
-            }
+    if (!strncmp(str, "--", 2)) {
+        str += 2;
+        if (*str == '-') {
+            str++;
+            return (num_digits(str) == 2) ? icaldigits_read(str, 2, &t->day) : NULL;
         }
-    } else {
-        ndig = num_digits(str);
 
-        if (ndig == 8) {
-            sscanf(str, "%4u%2u%2u%n",
-                   (unsigned *)&t->year, (unsigned *)&t->month,
-                   (unsigned *)&t->day, &nchar);
-        } else if (ndig == 4) {
-            month = str + 4;
-
-            if (!*month) {
-                sscanf(str, "%4u%n", (unsigned *)&t->year, &nchar);
-            } else if (*month == '-') {
-                ndig = num_digits(++month);
-
-                if (ndig == 2) {
-                    if (month[2] == '-') {
-                        sscanf(str, "%4u-%2u-%2u%n",
-                               (unsigned *)&t->year, (unsigned *)&t->month,
-                               (unsigned *)&t->day, &nchar);
-                    } else {
-                        sscanf(str, "%4u-%2u%n",
-                               (unsigned *)&t->year, (unsigned *)&t->month,
-                               &nchar);
-                    }
-                }
-            }
+        switch (num_digits(str)) {
+        case 4:
+            str = icaldigits_read(str, 2, &t->month);
+            return icaldigits_read(str, 2, &t->day);
+        case 2:
+            return icaldigits_read(str, 2, &t->month);
+        default:
+            return NULL;
         }
     }
-    // NOLINTEND(bugprone-unchecked-string-to-number-conversion)
 
-    if (!nchar) {
-        /* invalid time */
+    switch (num_digits(str)) {
+    case 8:
+        str = icaldigits_read(str, 4, &t->year);
+        str = icaldigits_read(str, 2, &t->month);
+        return icaldigits_read(str, 2, &t->day);
+    case 4:
+        str = icaldigits_read(str, 4, &t->year);
+        if (!*str) {
+            return str;
+        }
+        str = icaldigits_skip(str, '-');
+        if (!str || num_digits(str) != 2) {
+            return NULL;
+        }
+        str = icaldigits_read(str, 2, &t->month);
+        if (*str == '-') {
+            str = icaldigits_read(str + 1, 2, &t->day);
+        }
+        return str;
+    default:
         return NULL;
     }
-
-    newstr = (char *)str + nchar;
-    return newstr;
 }
 
-static const char *sscanf_zone(const char *str, vcardtimetype *t)
+static const char *parse_zone(const char *str, vcardtimetype *t)
 {
     /*
       zone = "Z"
            / ( "+" / "-" ) hour [minute]
     */
-    unsigned offset_h = 0, offset_m = 0;
-    char sign[2] = "";
-    char *newstr;
-    int nchar = 0;
+    int offset_h = 0, offset_m = 0;
+    char sign;
 
-    // NOLINTBEGIN(bugprone-unchecked-string-to-number-conversion)
     if (!str || !*str) {
         /* empty string */
         return NULL;
-    } else if (*str == 'Z') {
-        nchar = 1;
-    } else if (strchr("+-", *str)) {
-        size_t ndig = num_digits(str + 1);
-
-        if (ndig == 4) {
-            sscanf(str, "%1[+-]%2u%2u%n", sign, &offset_h, &offset_m, &nchar);
-        } else if (ndig == 2) {
-            sscanf(str, "%1[+-]%2u%n", sign, &offset_h, &nchar);
-        }
     }
-    // NOLINTEND(bugprone-unchecked-string-to-number-conversion)
 
-    if (!nchar) {
+    sign = *str++;
+    if (sign == '+' || sign == '-') {
+        size_t ndig = num_digits(str);
+
+        if (ndig != 2 && ndig != 4) {
+            return NULL;
+        }
+
+        str = icaldigits_read(str, 2, &offset_h);
+        if (ndig == 4) {
+            str = icaldigits_read(str, 2, &offset_m);
+        }
+    } else if (sign != 'Z') {
         /* invalid zone */
         return NULL;
     }
 
-    t->utcoffset = (int)(60 * offset_h + offset_m);
-    if (*sign == '-') {
+    t->utcoffset = 60 * offset_h + offset_m;
+    if (sign == '-') {
         t->utcoffset = -t->utcoffset;
     }
 
-    newstr = (char *)str + nchar;
-    return newstr;
+    return str;
 }
 
-static const char *sscanf_time(const char *str, vcardtimetype *t)
+static const char *parse_time(const char *str, vcardtimetype *t)
 {
     /*
       time = hour [ ":" minute ":" second   [ "." secfrac ] ]
@@ -418,70 +396,61 @@ static const char *sscanf_time(const char *str, vcardtimetype *t)
            /  "-"       minute    [second]
            /  "-"         "-"      second
     */
-    unsigned secfrac;
-    size_t ndig;
-    int nchar = 0;
-
-    // NOLINTBEGIN(bugprone-unchecked-string-to-number-conversion)
     if (!str || !*str) {
         /* empty string */
         return NULL;
-    } else if (*str == '-') {
-        if (str[1] == '-') {
-            ndig = num_digits(str + 2);
+    }
 
-            if (ndig == 2) {
-                sscanf(str, "--%2u%n", (unsigned *)&t->second, &nchar);
-            }
-        } else {
-            ndig = num_digits(str + 1);
-
-            if (ndig == 4) {
-                sscanf(str, "-%2u%2u%n",
-                       (unsigned *)&t->minute, (unsigned *)&t->second, &nchar);
-            } else if (ndig == 2) {
-                sscanf(str, "-%2u%n", (unsigned *)&t->minute, &nchar);
-                t->second = 0;
-            }
+    if (*str == '-') {
+        str++;
+        if (*str == '-') {
+            str++;
+            return (num_digits(str) == 2) ? icaldigits_read(str, 2, &t->second) : NULL;
         }
-    } else {
-        ndig = num_digits(str);
 
-        if (ndig == 6) {
-            sscanf(str, "%2u%2u%2u%n",
-                   (unsigned *)&t->hour, (unsigned *)&t->minute,
-                   (unsigned *)&t->second, &nchar);
-        } else if (ndig == 4) {
-            sscanf(str, "%2u%2u%n",
-                   (unsigned *)&t->hour, (unsigned *)&t->minute, &nchar);
+        switch (num_digits(str)) {
+        case 4:
+            str = icaldigits_read(str, 2, &t->minute);
+            return icaldigits_read(str, 2, &t->second);
+        case 2:
             t->second = 0;
-        } else if (ndig == 2) {
-            if (str[2] == ':') {
-                if (strlen(str) > 8 && str[8] == '.') {
-                    sscanf(str, "%2u:%2u:%2u.%u%n",
-                           (unsigned *)&t->hour, (unsigned *)&t->minute,
-                           (unsigned *)&t->second, (unsigned *)&secfrac, &nchar);
-                } else {
-                    sscanf(str, "%2u:%2u:%2u%n",
-                           (unsigned *)&t->hour, (unsigned *)&t->minute,
-                           (unsigned *)&t->second, &nchar);
-                }
-            } else {
-                sscanf(str, "%2u%n", (unsigned *)&t->hour, &nchar);
-            }
+            return icaldigits_read(str, 2, &t->minute);
+        default:
+            return NULL;
         }
     }
-    // NOLINTEND(bugprone-unchecked-string-to-number-conversion)
 
-    if (!nchar) {
-        /* invalid time */
+    switch (num_digits(str)) {
+    case 6:
+        str = icaldigits_read(str, 2, &t->hour);
+        str = icaldigits_read(str, 2, &t->minute);
+        str = icaldigits_read(str, 2, &t->second);
+        break;
+    case 4:
+        str = icaldigits_read(str, 2, &t->hour);
+        str = icaldigits_read(str, 2, &t->minute);
+        t->second = 0;
+        break;
+    case 2:
+        str = icaldigits_read(str, 2, &t->hour);
+        if (*str == ':') {
+            str = icaldigits_read(str + 1, 2, &t->minute);
+            str = icaldigits_skip(str, ':');
+            str = icaldigits_read(str, 2, &t->second);
+            if (str && *str == '.') {
+                /* the fraction of the second is ignored */
+                size_t ndig = num_digits(++str);
+
+                str = ndig ? str + ndig : NULL;
+            }
+        }
+        break;
+    default:
         return NULL;
     }
 
-    str += nchar;
-
-    if (t->hour != -1 && *str) {
-        str = sscanf_zone(str, t);
+    if (str && *str) {
+        str = parse_zone(str, t);
     }
 
     return str;
@@ -492,13 +461,13 @@ vcardtimetype vcardtime_from_string(const char *str, int is_bare_time)
     vcardtimetype t = {-1, -1, -1, -1, -1, -1, -1};
 
     if (!is_bare_time && str && *str != 'T') {
-        str = sscanf_date(str, &t);
+        str = parse_date(str, &t);
     }
     if (str && *str) {
         if (*str == 'T') {
             str++;
         }
-        str = sscanf_time(str, &t);
+        str = parse_time(str, &t);
     }
 
     return (str && !*str) ? t : vcardtime_null_datetime();
