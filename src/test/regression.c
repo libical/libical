@@ -450,6 +450,58 @@ static void test_icaltime_compare_utc_zone(void)
     int_is("a < b", icaltime_compare(a, b), -1);
 }
 
+static void test_icaltime_from_string(void)
+{
+    /* The fields of a date or time are digits only, without whitespace or a sign */
+    static const char *const malformed[] = {
+        "2026-1-1",
+        "2026 1 1",
+        "202601+1",
+        "2026011x",
+        "-0260101",
+        "2026-01-1x",
+        "2026-01- 1",
+        "2026-+1-01",
+        "20260101T10101Z",
+        "20260101T-1-1-1",
+        "20260101T 1 1 1",
+        "20260101T10101xZ",
+        "20260101 101010",
+        "2026-01-01T10:10:1Z",
+        "2026-01-01T10:-1:10",
+        "2026-01-01T10:10: 1Z",
+    };
+    const bool estate = icalerror_get_errors_are_fatal();
+    struct icaltimetype t;
+
+    t = icaltime_from_string("20260203");
+    ok("date", (t.is_date && t.year == 2026 && t.month == 2 && t.day == 3));
+    t = icaltime_from_string("2026-02-03");
+    ok("date with separators", (t.is_date && t.year == 2026 && t.month == 2 && t.day == 3));
+    t = icaltime_from_string("20260203T040506");
+    str_is("floating time", icaltime_as_ical_string(t), "20260203T040506");
+    ok("floating time has no zone", (t.zone == NULL));
+    t = icaltime_from_string("2026-02-03T04:05:06");
+    str_is("floating time with separators", icaltime_as_ical_string(t), "20260203T040506");
+    t = icaltime_from_string("20260203T040506Z");
+    str_is("UTC time", icaltime_as_ical_string(t), "20260203T040506Z");
+    t = icaltime_from_string("2026-02-03T04:05:06Z");
+    str_is("UTC time with separators", icaltime_as_ical_string(t), "20260203T040506Z");
+
+    icalerror_set_errors_are_fatal(false);
+    for (size_t i = 0; i < sizeof(malformed) / sizeof(malformed[0]); i++) {
+        icalerror_clear_errno();
+        t = icaltime_from_string(malformed[i]);
+        if (VERBOSE) {
+            printf("Malformed time: '%s'\n", malformed[i]);
+        }
+        ok("malformed time is refused", icaltime_is_null_time(t));
+        ok("malformed time sets an error", (icalerrno == ICAL_MALFORMEDDATA_ERROR));
+    }
+    icalerror_clear_errno();
+    icalerror_set_errors_are_fatal(estate);
+}
+
 static void test_icaltime_normalize(void)
 {
     icalcomponent *comp = icalcomponent_new_vpatch();
@@ -10318,6 +10370,7 @@ int main(int argc, const char *argv[])
     test_run("Test manipulating tzid", test_tzid_setter, do_test, do_header);
     test_run("Test icaltime proper zone set", test_icaltime_proper_zone, do_test, do_header);
     test_run("Test property values from string", test_value_from_string, do_test, do_header);
+    test_run("Test parsing DATE and DATE-TIME strings", test_icaltime_from_string, do_test, do_header);
     test_run("Test normalizing time", test_icaltime_normalize, do_test, do_header);
     test_run("Test whitespace in TEXT values", test_text_value_whitespace, do_test, do_header);
     test_run("Test independent parser limits", test_independent_parser_limits, do_test, do_header);

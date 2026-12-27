@@ -50,6 +50,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
     or `icaltimezone_get_location()`. Loading no longer frees and replaces the zone's location.
   - `icalduration_from_times()` returns a negative duration when both times are DATEs and the
     first is the earlier one. 20261216 minus 20261218 was `P49708D` instead of `-P2D`.
+  - `icaltime_from_string()` only accepts digits in the fields of a DATE or DATE-TIME. Whitespace, a
+    sign or a field that is too short is an error now. `20260101T10101Z` was read as the floating
+    time 20260101T101001.
 
 - libicalss:
   - Fix a NULL pointer dereference in `icalgauge_new_from_sql()` when the WHERE keyword is not
