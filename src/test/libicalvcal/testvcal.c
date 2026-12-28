@@ -13,8 +13,8 @@
 #include <config.h>
 #endif
 
-#include "libicalvcal/icalvcal.h"
-#include "libicalvcal/vcc.h"
+#include "icalvcal.h"
+#include "vcc.h"
 
 #include <assert.h>
 
@@ -44,9 +44,11 @@ int main(int argc, const char *argv[])
     assert(vcal != 0);
 
     comp = icalvcal_convert(vcal);
-
+    if (!comp) {
+        printf("failed to convert the vcal to ical\n");
+        return 1;
+    }
     printf("%s\n", icalcomponent_as_ical_string(comp));
-
     icalcomponent_free(comp);
     return 0;
 }
