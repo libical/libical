@@ -143,8 +143,8 @@ static void convert_floating_time_to_utc(struct icaltimetype *itt)
     itt->zone = icaltimezone_get_utc_timezone();
 }
 
-static void icalvcal_traverse_objects(VObject *,
-                                      icalcomponent *, icalproperty *, icalvcal_defaults *);
+static bool icalvcal_traverse_objects(VObject *,
+                                      icalcomponent *, icalproperty *, icalvcal_defaults *, int *);
 
 icalcomponent *icalvcal_convert_with_defaults(VObject *object, icalvcal_defaults *defaults)
 {
@@ -163,7 +163,10 @@ icalcomponent *icalvcal_convert_with_defaults(VObject *object, icalvcal_defaults
         return 0; /* HACK. Should return an error */
     }
 
-    icalvcal_traverse_objects(object, container, 0, defaults);
+    int nesting_depth = 0;
+    if (!icalvcal_traverse_objects(object, container, 0, defaults, &nesting_depth)) {
+        return 0;
+    }
 
     /* HACK. I am using the extra 'container' component because I am
        lazy. I know there is a way to get rid of it, but I did not care
@@ -1571,9 +1574,10 @@ static const struct conversion_table_struct conversion_table[] = {
     {VCX509Prop, DT_UNSUPPORTED, NULL, 0},
     {0, 0, NULL, 0}};
 
-static void icalvcal_traverse_objects(VObject *object,
+static bool icalvcal_traverse_objects(VObject *object,
                                       icalcomponent *last_comp,
-                                      icalproperty *last_prop, icalvcal_defaults *defaults)
+                                      icalproperty *last_prop, icalvcal_defaults *defaults,
+                                      int *nesting_depth)
 {
     VObjectIterator iterator;
     const char *name;
@@ -1581,9 +1585,16 @@ static void icalvcal_traverse_objects(VObject *object,
     int i;
 
     if (vObjectName(object) == 0) {
-        printf("ERROR, object has no name");
+        printf("ERROR, object has no name\n");
         assert(0);
-        return;
+        return false;
+    }
+
+    // limit the nesting levels to prevent stack exhaustion
+    if ((*nesting_depth)++ > 100) { // TODO 4.1 - add a limit for component nesting levels
+        icalerror_warn("Too many nesting levels");
+        icalerror_set_errno(ICAL_MALFORMEDDATA_ERROR);
+        return false;
     }
 
     name = (char *)vObjectName(object);
@@ -1606,7 +1617,8 @@ static void icalvcal_traverse_objects(VObject *object,
             icalproperty_set_x_name(prop, name);
             icalcomponent_add_property(last_comp, prop);
         } else {
-            return;
+            (*nesting_depth)--;
+            return true;
         }
 
     } else {
@@ -1675,18 +1687,21 @@ static void icalvcal_traverse_objects(VObject *object,
 
     /* Now, step down into the next vCalproperty */
 
+    bool status = true;
     initPropIterator(&iterator, object);
-    while (moreIteration(&iterator)) {
+    while (status && moreIteration(&iterator)) {
         VObject *eachProp = nextVObject(&iterator);
 
         /* If 'object' is a component, then the next traversal down
            should use it as the 'last_comp' */
 
         if (subc != 0) {
-            icalvcal_traverse_objects(eachProp, subc, last_prop, defaults);
+            status = icalvcal_traverse_objects(eachProp, subc, last_prop, defaults, nesting_depth);
 
         } else {
-            icalvcal_traverse_objects(eachProp, last_comp, last_prop, defaults);
+            status = icalvcal_traverse_objects(eachProp, last_comp, last_prop, defaults, nesting_depth);
         }
     }
+    (*nesting_depth)--;
+    return status;
 }
