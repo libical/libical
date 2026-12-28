@@ -3206,6 +3206,20 @@ static int prev_week(icalrecur_iterator *impl)
     return 1;
 }
 
+static bool matches_month_day(icalrecur_iterator *impl, struct icaltimetype date)
+{
+    const icalrecurrence_by_data *days = &impl->bydata[ICAL_BY_MONTH_DAY].by;
+    int last = get_days_in_month(impl, date.month, date.year);
+
+    for (int i = 0; i < days->size; i++) {
+        int day = days->data[i];
+        if (date.day == (day < 0 ? last + 1 + day : day)) {
+            return true;
+        }
+    }
+    return false;
+}
+
 /* For INTERVAL=YEARLY, set up the year days bitmask in the iterator to
    list all of the days of the current year that are specified in this
    rule. */
@@ -3223,8 +3237,10 @@ static void expand_year_days(icalrecur_iterator *impl, int year)
     impl->period_start = occurrence_as_icaltime(impl, 0);
 
     if (has_by_data(impl, ICAL_BY_YEAR_DAY)) {
-        if (has_by_data(impl, ICAL_BY_WEEK_NO) || has_by_data(impl, ICAL_BY_MONTH_DAY) ||
-            (limit_year_days_by_month && impl->rule->skip != ICAL_SKIP_OMIT)) {
+        const bool limit_by_month_day = has_by_data(impl, ICAL_BY_MONTH_DAY);
+
+        if (has_by_data(impl, ICAL_BY_WEEK_NO) ||
+            ((limit_year_days_by_month || limit_by_month_day) && impl->rule->skip != ICAL_SKIP_OMIT)) {
             icalerror_set_errno(ICAL_UNIMPLEMENTED_ERROR);
             return;
         }
@@ -3262,18 +3278,23 @@ static void expand_year_days(icalrecur_iterator *impl, int year)
                 doy += days_in_year + 1;
             }
 
-            /* A year day is already a complete date. BYMONTH limits those
-               dates rather than expanding DTSTART's day in each month. */
-            if (limit_year_days_by_month) {
-                int month = __icaltime_from_day_of_year(impl, doy, year, NULL).month;
-                const icalrecurrence_by_data *months = &impl->bydata[ICAL_BY_MONTH].by;
-                int j;
-                for (j = 0; j < months->size; j++) {
-                    if (months->data[j] == month) {
-                        break;
+            /* A year day is already a complete date. Apply the explicit
+               month and month-day filters before BYDAY and BYSETPOS. */
+            if (limit_year_days_by_month || limit_by_month_day) {
+                struct icaltimetype date = __icaltime_from_day_of_year(impl, doy, year, NULL);
+                if (limit_year_days_by_month) {
+                    const icalrecurrence_by_data *months = &impl->bydata[ICAL_BY_MONTH].by;
+                    int j;
+                    for (j = 0; j < months->size; j++) {
+                        if (months->data[j] == date.month) {
+                            break;
+                        }
+                    }
+                    if (j == months->size) {
+                        continue;
                     }
                 }
-                if (j == months->size) {
+                if (limit_by_month_day && !matches_month_day(impl, date)) {
                     continue;
                 }
             }
