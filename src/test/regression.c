@@ -6123,6 +6123,55 @@ static void test_vcal_utf8_long_value(void)
 }
 #endif
 
+static void test_vcal_param_values(void)
+{
+    /* Parameter values that start with a digit, or that are quoted
+       (RFC 6350 section 5), used to make Parse_MIME() fail.
+       See https://github.com/libical/libical/issues/488 and #490 */
+    const char *str =
+        "BEGIN:VCARD\r\n"
+        "VERSION:4.0\r\n"
+        "FN:Rene van der Harten\r\n"
+        "N;SORT-AS=\"Harten,Rene\":van der Harten;Rene,J.;Sir;R.D.O.N.\r\n"
+        "EMAIL;PREF=1:rene@example.com\r\n"
+        "NOTE;X-PARAM=\"a;b:c\":hello\r\n"
+        "END:VCARD\r\n";
+
+    VObject *const vcard = Parse_MIME(str, (unsigned long)strlen(str));
+    ok("Parsing vCard with digit and quoted parameter values", (vcard != 0));
+    if (vcard) {
+        VObject *prop, *attr;
+
+        prop = isAPropertyOf(vcard, VCNameProp);
+        attr = prop ? isAPropertyOf(prop, "SORT-AS") : NULL;
+        str_is("quoted SORT-AS value", attr ? vObjectStringZValue(attr) : "", "Harten,Rene");
+
+        prop = isAPropertyOf(vcard, VCEmailAddressProp);
+        attr = prop ? isAPropertyOf(prop, "PREF") : NULL;
+        str_is("PREF value", attr ? vObjectStringZValue(attr) : "", "1");
+
+        prop = isAPropertyOf(vcard, VCNoteProp);
+        attr = prop ? isAPropertyOf(prop, "X-PARAM") : NULL;
+        str_is("quoted value with ';' and ':'", attr ? vObjectStringZValue(attr) : "", "a;b:c");
+
+        /* a value that needs quotes is quoted again when written out */
+        int len = 0;
+        char *out = writeMemVObject(NULL, &len, vcard);
+        ok("Writing the vCard", (out != NULL));
+        if (out) {
+            ok("Written vCard quotes the value with ';' and ':'",
+               strstr(out, "X-PARAM=\"a;b:c\":") != NULL);
+            VObject *again = Parse_MIME(out, (unsigned long)strlen(out));
+            ok("Parsing the written vCard again", (again != 0));
+            if (again) {
+                cleanVObject(again);
+            }
+            free(out);
+        }
+        cleanVObject(vcard);
+    }
+}
+
 static void test_geo_non_ascii(void)
 {
     /* Bytes >= 0x80 must not reach isspace()/isdigit() as negative values */
@@ -7511,6 +7560,32 @@ static void test_builtin_compat_tzid(void)
 
     icaltimezone_set_tzid_prefix(TESTS_TZID_PREFIX);
     icaltimezone_free_builtin_timezones();
+}
+
+static void test_vcc_parse_error_leak(void)
+{
+    /* The return values are not the point here. Run with a leak checker, all
+       memory must be released when the input has syntax errors. */
+    static const char *const inputs[] = {
+        "BEGIN:VCARD\r\nFN\r\nN:a;b\r\nEND:VCARD\r\n",
+        "BEGIN:VCARD\r\nTEL;FOO=BAR BAZ:5\r\nFN:A\r\nEND:VCARD\r\n",
+        "BEGIN:FOO\r\nFN:A\r\nEND:FOO\r\n",
+        "BEGIN:VCARD\r\nFN:A\r\nEND:VCARD\r\nBEGIN:VCARD\r\nFN:B\r\n",
+        "BEGIN:VCARD\r\nFN:A\r\nEND:VCARD\r\nJUNK:x\r\n"};
+    const char *two_cards =
+        "BEGIN:VCARD\r\nFN:A\r\nEND:VCARD\r\nBEGIN:VCARD\r\nFN:B\r\nEND:VCARD\r\n";
+    VObject *list;
+    size_t i;
+
+    for (i = 0; i < sizeof(inputs) / sizeof(inputs[0]); i++) {
+        list = Parse_MIME(inputs[i], (unsigned long)strlen(inputs[i]));
+        cleanVObjects(list);
+    }
+
+    list = Parse_MIME(two_cards, (unsigned long)strlen(two_cards));
+    ok("two vCards are parsed", (list != NULL && nextVObjectInList(list) != NULL &&
+                                 nextVObjectInList(nextVObjectInList(list)) == NULL));
+    cleanVObjects(list);
 }
 
 static void test_vcc_vcard_parse(void)
@@ -10212,6 +10287,7 @@ int main(int argc, const char *argv[])
     test_run("Test vCal RRULE bad interval", test_vcal_rrule_bad_interval, do_test, do_header);
     test_run("Test vCal RRULE overflowing COUNT", test_vcal_rrule_bad_count, do_test, do_header);
     test_run("Test vCal RRULE BYDAY", test_vcal_rrule_byday, do_test, do_header);
+    test_run("Test vCal parameter values", test_vcal_param_values, do_test, do_header);
     test_run("Test line breaks in unescaped values", test_value_line_break_injection, do_test, do_header);
     test_run("Test non-ASCII bytes in GEO values", test_geo_non_ascii, do_test, do_header);
     test_run("Test UTF-8 Handling", test_utf8, do_test, do_header);
@@ -10251,6 +10327,7 @@ int main(int argc, const char *argv[])
     test_run("Test icalcomponent_normalize_missing_mandatory_props", test_icalcomponent_normalize_missing_mandatory_props, do_test, do_header);
     test_run("Test builtin compat TZID", test_builtin_compat_tzid, do_test, do_header);
     test_run("Test VCC vCard parse", test_vcc_vcard_parse, do_test, do_header);
+    test_run("Test VCC parse error leak", test_vcc_parse_error_leak, do_test, do_header);
     test_run("Test implicit DTEND and DURATION for VEVENT and VTODO", test_implicit_dtend_duration, do_test, do_header);
     test_run("Test DTEND with exact and nominal DURATION", test_icalcomponent_get_dtend_from_duration, do_test, do_header);
     test_run("Test icalvalue resets timezone on set", test_icalvalue_resets_timezone_on_set, do_test, do_header);

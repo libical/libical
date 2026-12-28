@@ -129,6 +129,9 @@ if(LIBICAL_GLIB AND LIBICAL_GOBJECT_INTROSPECTION)
   add_subdirectory(libical-glib)
 endif()
 
+########## libicalvcal tests #########
+add_subdirectory(libicalvcal)
+
 ########## libicalvcard tests #########
 add_subdirectory(libicalvcard)
 
@@ -155,6 +158,11 @@ if(LIBICAL_CXX_BINDINGS)
   list(APPEND regression_SRCS regression-cxx.cpp)
 endif()
 testme(regression "${regression_SRCS}")
+set(test_zoneinfo "${PROJECT_BINARY_DIR}/bin/test-zoneinfo")
+file(WRITE "${test_zoneinfo}/zone.tab" "ZZ\t+0000+00000\tEtc/UTC\n")
+foreach(zone IN ITEMS UTC GMT+12 Zulu)
+  configure_file("${PROJECT_SOURCE_DIR}/test-data/tzif-min" "${test_zoneinfo}/Etc/${zone}" COPYONLY)
+endforeach()
 
 ########### next target ###############
 
@@ -189,11 +197,6 @@ if(CMAKE_USE_PTHREADS_INIT)
   set(icaltm_test_SRCS icaltm_test.c)
   testme(icaltm_test "${icaltm_test_SRCS}")
 endif()
-
-########### next target ###############
-
-set(testvcal_SRCS testvcal.c)
-testme(testvcal "${testvcal_SRCS}")
 
 ########### next target ###############
 
@@ -276,12 +279,6 @@ endif()
 
 set(icalparser_ctrl_test_SRCS icalparser_ctrl_test.c)
 testme(parser_ctrl "${icalparser_ctrl_test_SRCS}")
-
-########### next target ###############
-
-if(LIBICAL_CXX_BINDINGS)
-  testme(vcf_leak vcf_leak.cpp)
-endif()
 
 ########### next target ###############
 

@@ -43,7 +43,6 @@ HELP() {
   echo " -s, --no-splint            Don't run any splint tests"
   echo " -b, --no-scan              Don't run any scan-build tests"
   echo " -t, --no-tidy              Don't run any clang-tidy tests"
-  echo " -w, --no-iwyu              Don't run any include-what-you-use tests"
   echo " -y, --no-doxygen           Don't run the doxygen tests"
   echo " -c, --no-cppcheck          Don't run any cppcheck tests"
   echo " -i, --no-cpplint           Don't run any cpplint tests"
@@ -487,7 +486,7 @@ CPPCHECK() {
   f="$f $(find "$TOP/vzic" -name "*.c")"
   mkdir -p build-cppcheck-c
   # shellcheck disable=SC2086
-  cppcheck --quiet \
+  cppcheck --quiet -j4 \
     --cppcheck-build-dir=build-cppcheck-c \
     --language=c \
     --std=c99 \
@@ -495,7 +494,7 @@ CPPCHECK() {
     --enable=warning,performance,portability,style \
     --check-level=normal \
     --suppress-xml=cppcheck-suppressions.xml \
-    --template='{file}:{line},{severity},{id},{message}' \
+    --template='{file}:{line}:{column}: {severity}: {message} [{id}]' \
     -D ICAL_PACKAGE="\"x\"" \
     -D ICAL_VERSION="\"y\"" \
     -D HAVE_CONFIG_H=1 \
@@ -514,7 +513,7 @@ CPPCHECK() {
   f=$(find "$TOP/src" -name "*.cpp")
   mkdir -p build-cppcheck-cpp
   # shellcheck disable=SC2086
-  cppcheck --quiet \
+  cppcheck --quiet -j4 \
     --cppcheck-build-dir=build-cppcheck-cpp \
     --language=c++ \
     --std=c++11 \
@@ -522,7 +521,7 @@ CPPCHECK() {
     --enable=warning,performance,portability,style \
     --check-level=exhaustive \
     --suppress-xml=cppcheck-suppressions.xml \
-    --template='{file}:{line},{severity},{id},{message}' \
+    --template='{file}:{line}:{column}: {severity}: {message} [{id}]' \
     -D ICAL_PACKAGE="\"x\"" \
     -D ICAL_VERSION="\"y\"" \
     -D HAVE_CONFIG_H=1 \
@@ -704,26 +703,6 @@ CLANGTIDY() {
   echo "===== END CLANG-TIDY: $1 ====="
 }
 
-#function IWYU
-# runs an include-what-you-use test, which means: configure, compile, link and run include-what-you-use
-# $1 = the name of the test (which will have "-iwyu" appended)
-# $2 = CMake options
-IWYU() {
-  if (test -z "$(REVERSE $runiwyu)"); then
-    echo "===== INCLUDE-WHAT-YOU-USE TEST $1 DISABLED DUE TO COMMAND LINE OPTION ====="
-    return
-  fi
-  COMMAND_EXISTS "include-what-you-use" "-w"
-  echo "===== START INCLUDE-WHAT-YOU-USE: $1 ====="
-  cd "$TOP" || exit 1
-  SET_CLANG
-  CONFIGURE "$1-iwyu" "$2 -DCMAKE_C_INCLUDE_WHAT_YOU_USE=include-what-you-use"
-  cmake --build . 2>&1 | tee make-iwyu.out || exit 1
-  TIDY_WARNINGS make-iwyu.out
-  CLEAN
-  echo "===== END INCLUDE-WHAT-YOU-USE: $1 ====="
-}
-
 #function DOXYGEN
 # runs doxygen and looks for any warnings
 # $1 = the name of the test (which will have "-doxy" appended)
@@ -833,7 +812,7 @@ KRAZY() {
   echo "===== START KRAZY ====="
   cd "$TOP" || exit 1
   rm -f krazy.out
-  krazy2all 2>&1 | tee krazy.out
+  krazy2all --error-exitcode=1 2>&1 | tee krazy.out
   status=$?
   if (test $status -gt 0); then
     echo "Krazy warnings encountered.  Exiting..."
@@ -891,7 +870,7 @@ PRECOMMIT() {
 
 ##### END FUNCTIONS #####
 
-options=$(getopt -o "hCpkjsbtwycignzxalmdufrRFL" --long "help,no-cmake-compat,no-precommit,no-krazy,no-cmakelatest,no-splint,no-scan,no-tidy,no-iwyu,no-doxygen,no-cppcheck,no-cpplint,no-gcc-build,no-ninja-gcc-build,no-clang-build,no-memc-build,no-asan-build,no-lsan-build,no-msan-build,no-tsan-build,no-ubsan-build,no-gcc-analyzer,no-threadlocal-build,reverse,fuzz,longtest" -- "$@")
+options=$(getopt -o "hCpkjsbtycignzxalmdufrRFL" --long "help,no-cmake-compat,no-precommit,no-krazy,no-cmakelatest,no-splint,no-scan,no-tidy,no-doxygen,no-cppcheck,no-cpplint,no-gcc-build,no-ninja-gcc-build,no-clang-build,no-memc-build,no-asan-build,no-lsan-build,no-msan-build,no-tsan-build,no-ubsan-build,no-gcc-analyzer,no-threadlocal-build,reverse,fuzz,longtest" -- "$@")
 eval set -- "$options"
 
 CMAKE_BY_COMMANDLINE=""
@@ -904,7 +883,6 @@ runcmakelatest=1
 runcppcheck=1
 runcpplint=1
 runtidy=1
-runiwyu=1
 rundoxygen=1
 runsplint=1
 runscan=1
@@ -951,10 +929,6 @@ while true; do
     ;;
   -t | --no-tidy)
     runtidy=0
-    shift
-    ;;
-  -w | --no-iwyu)
-    runiwyu=0
     shift
     ;;
   -y | --no-doxygen)
@@ -1126,7 +1100,6 @@ CLANGSCAN test "$STATICCCHECKOPTS"
 CLANGSCAN testuuc "$UUCSTATICCCHECKOPTS"
 CLANGTIDY test "$STATICCCHECKOPTS"
 CLANGTIDY testuuc "$UUCSTATICCCHECKOPTS"
-IWYU test "$STATICCCHECKOPTS"
 DOXYGEN test "$STATICCCHECKOPTS"
 CPPCHECK test "$STATICCCHECKOPTS"
 

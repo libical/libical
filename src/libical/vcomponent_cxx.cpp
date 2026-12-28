@@ -616,7 +616,7 @@ bool VComponent::add(VComponent &fromC)
     /* properties first */
     for (std::unique_ptr<ICalProperty> prop(fromC.get_first_property(ICAL_ANY_PROPERTY)); prop;
          prop.reset(fromC.get_next_property(ICAL_ANY_PROPERTY))) {
-        ICalProperty copy(*prop);
+        ICalProperty copy(*prop); //NOLINT(build/include_what_you_use)
         add_property(&copy);
     }
 

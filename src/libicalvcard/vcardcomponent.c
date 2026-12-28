@@ -114,6 +114,7 @@ vcardcomponent *vcardcomponent_clone(const vcardcomponent *old)
 {
     vcardcomponent *clone;
     const vcardproperty *p;
+    const vcardcomponent *c;
     icalpvl_elem itr;
 
     icalerror_check_arg_rz((old != 0), "component");
@@ -127,6 +128,11 @@ vcardcomponent *vcardcomponent_clone(const vcardcomponent *old)
     for (itr = icalpvl_head(old->properties); itr != 0; itr = icalpvl_next(itr)) {
         p = (vcardproperty *)icalpvl_data(itr);
         vcardcomponent_add_property(clone, vcardproperty_clone(p));
+    }
+
+    for (itr = icalpvl_head(old->components); itr != 0; itr = icalpvl_next(itr)) {
+        c = (vcardcomponent *)icalpvl_data(itr);
+        vcardcomponent_add_component(clone, vcardcomponent_clone(c));
     }
 
     return clone;
@@ -346,11 +352,23 @@ int vcardcomponent_count_properties(vcardcomponent *comp,
                 if (param) {
                     const char *altid = vcardparameter_get_altid(param);
 
-                    if (vcardstrarray_find(altids, altid) >= vcardstrarray_size(altids)) {
-                        continue;
-                    }
+                    if (altid) {
+                        /* ALTID is scoped to properties of the same name */
+                        char *name = vcardproperty_get_property_name_r(prop);
+                        size_t len = (name ? strlen(name) : 0) + strlen(altid) + 2;
+                        char *key = icalmemory_new_buffer(len);
 
-                    vcardstrarray_append(altids, altid);
+                        snprintf(key, len, "%s;%s", name ? name : "", altid);
+                        icalmemory_free_buffer(name);
+
+                        if (vcardstrarray_find(altids, key) < vcardstrarray_size(altids)) {
+                            icalmemory_free_buffer(key);
+                            continue;
+                        }
+
+                        vcardstrarray_append(altids, key);
+                        icalmemory_free_buffer(key);
+                    }
                 }
             }
             count++;
@@ -743,19 +761,22 @@ void vcardcomponent_normalize(vcardcomponent *comp)
             vcardproperty_set_parent(prop, 0); // MUST NOT have a parent to free
             vcardproperty_free(prop);
         } else {
-            icalpvl_insert_ordered(sorted_props, prop_compare, prop);
+            /* Collect in document order; sorted below in O(n log n). */
+            icalpvl_unshift(sorted_props, prop);
         }
     }
 
+    icalpvl_sort(sorted_props, prop_compare);
     icalpvl_free(comp->properties);
     comp->properties = sorted_props;
 
     /* Normalize sub-components into sorted list */
     while ((sub = icalpvl_pop(comp->components)) != 0) {
         vcardcomponent_normalize(sub);
-        icalpvl_insert_ordered(sorted_comps, comp_compare, sub);
+        icalpvl_unshift(sorted_comps, sub);
     }
 
+    icalpvl_sort(sorted_comps, comp_compare);
     icalpvl_free(comp->components);
     comp->components = sorted_comps;
 }

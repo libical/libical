@@ -1,6 +1,6 @@
 CHECKSETS foss,c++
 
-EXCLUDE dpointer
+EXCLUDE dpointer,postfixop
 
 EXTRA crud,camelcase
 
@@ -8,12 +8,6 @@ EXTRA crud,camelcase
 SKIP /java/
 #For now skip perl
 SKIP /Net-ICal-Libical/
-
-#Skip ancient Apple files
-SKIP /src/libicalvcal/port\.h
-SKIP /src/libicalvcal/vcaltmp\.
-SKIP /src/libicalvcal/vcc\.
-SKIP /src/libicalvcal/vobject\.
 
 #Skip contributed files
 SKIP /cmake/Kitware/

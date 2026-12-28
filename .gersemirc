@@ -1,4 +1,4 @@
-definitions: [cmake/modules/,src/libical/,src/test/, src/test/libical-glib/,src/test/libicalvcard/,docs/]
+definitions: [cmake/modules/,src/libical/,src/test/, src/test/libical-glib/,src/test/libicalvcard/,src/test/libicalvcal/,docs/]
 indent: 2
 line_length: 120
 list_expansion: favour-expansion

@@ -184,17 +184,10 @@ if(NOT ical-glib-src-generator_EXE)
   return()
 endif()
 
-list(
-  APPEND LIBICAL_GLIB_SOURCES
-  ${CMAKE_CURRENT_BINARY_DIR}/libical-glib-private.h
-  ${CMAKE_CURRENT_BINARY_DIR}/i-cal-object.c
-  ${CMAKE_CURRENT_BINARY_DIR}/i-cal-object.h
-)
+list(APPEND LIBICAL_GLIB_SOURCES ${CMAKE_CURRENT_BINARY_DIR}/libical-glib-private.h)
 
-add_custom_target(
-  glibSources
-  ALL
-  BYPRODUCTS
+add_custom_command(
+  OUTPUT
     ${LIBICAL_GLIB_SOURCES}
     ${CMAKE_CURRENT_BINARY_DIR}/i-cal-forward-declarations.h
     ${CMAKE_CURRENT_BINARY_DIR}/ical-glib-build-check.c
@@ -204,6 +197,20 @@ add_custom_target(
     ${ical-glib-src-generator_EXE}
     ${xml_files}
   COMMENT "Generate the libical-glib sources"
+)
+
+list(
+  APPEND LIBICAL_GLIB_SOURCES
+  ${CMAKE_CURRENT_BINARY_DIR}/i-cal-object.c
+  ${CMAKE_CURRENT_BINARY_DIR}/i-cal-object.h
+)
+
+add_custom_target(
+  glibSources
+  DEPENDS
+    ${LIBICAL_GLIB_SOURCES}
+    ${CMAKE_CURRENT_BINARY_DIR}/i-cal-forward-declarations.h
+    ${CMAKE_CURRENT_BINARY_DIR}/ical-glib-build-check.c
 )
 
 configure_file(${CMAKE_CURRENT_SOURCE_DIR}/i-cal-object.c.in ${CMAKE_CURRENT_BINARY_DIR}/i-cal-object.c COPYONLY)

@@ -171,7 +171,7 @@ LIBICAL_ICAL_EXPORT void icalerror_set_errno(icalerrorenum x);
 LIBICAL_ICAL_EXPORT const char *icalerror_strerror(icalerrorenum e);
 
 /**
- * Returns a string describing the the current error in ::icalerrno.
+ * Returns a string describing the current error in ::icalerrno.
  *
  * @par Error handling
  * If the type of error wasn't found, it returns the description

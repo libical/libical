@@ -21,6 +21,7 @@
 #include "test-malloc.h"
 #endif
 
+#include <stdint.h>
 #include <stdlib.h>
 #include <stdbool.h>
 
@@ -379,26 +380,48 @@ void icalmemory_append_string(char **buf, char **pos, size_t *buf_size, const ch
     icalerror_check_arg_rv((string != 0), "string");
 #endif
 
+    if ((size_t)*pos < (size_t)*buf) {
+        icalerror_set_errno(ICAL_BADARG_ERROR);
+        return;
+    }
+
     string_length = strlen(string);
-    data_length = (size_t)*pos - (size_t)*buf;
+    data_length = (size_t)(*pos - *buf);
+
+    /* Guard against size_t overflow in data_length + string_length + 1 */
+    if (string_length >= SIZE_MAX - data_length) {
+        icalerror_set_errno(ICAL_NEWFAILED_ERROR);
+        return;
+    }
+
     final_length = data_length + string_length;
 
-    if (final_length >= (size_t)*buf_size) {
-        *buf_size = (*buf_size) * 2 + final_length;
+    if (final_length >= *buf_size) {
+        size_t new_size;
 
-        new_buf = icalmemory_resize_buffer(*buf, *buf_size);
+        if (*buf_size <= (SIZE_MAX - final_length) / 2) {
+            new_size = (*buf_size) * 2 + final_length;
+            if (new_size <= final_length) {
+                new_size = final_length + 1;
+            }
+        } else {
+            new_size = final_length + 1;
+        }
+
+        new_buf = icalmemory_resize_buffer(*buf, new_size);
         if (!new_buf) {
             // an error was set in the resize function, so we just return here.
             return;
         }
 
-        new_pos = (void *)((size_t)new_buf + data_length);
+        new_pos = new_buf + data_length;
 
         *pos = new_pos;
         *buf = new_buf;
+        *buf_size = new_size;
     }
 
-    strcpy(*pos, string); //NOLINT(clang-analyzer-security.insecureAPI.strcpy)
+    memcpy(*pos, string, string_length + 1);
 
     *pos += string_length;
 }
@@ -419,23 +442,41 @@ void icalmemory_append_char(char **buf, char **pos, size_t *buf_size, char ch)
     icalerror_check_arg_rv((*buf_size != 0), "*buf_size");
 #endif
 
-    data_length = (size_t)*pos - (size_t)*buf;
+    if ((size_t)*pos < (size_t)*buf) {
+        icalerror_set_errno(ICAL_BADARG_ERROR);
+        return;
+    }
+
+    data_length = (size_t)(*pos - *buf);
+
+    /* Guard against size_t overflow in data_length + 2 */
+    if (data_length > SIZE_MAX - 2) {
+        icalerror_set_errno(ICAL_NEWFAILED_ERROR);
+        return;
+    }
 
     final_length = data_length + 2;
 
-    if (final_length > (size_t)*buf_size) {
-        *buf_size = (*buf_size) * 2 + final_length + 1;
+    if (final_length > *buf_size) {
+        size_t new_size;
 
-        new_buf = icalmemory_resize_buffer(*buf, *buf_size);
+        if (final_length < SIZE_MAX && *buf_size <= (SIZE_MAX - 1 - final_length) / 2) {
+            new_size = (*buf_size) * 2 + final_length + 1;
+        } else {
+            new_size = final_length;
+        }
+
+        new_buf = icalmemory_resize_buffer(*buf, new_size);
         if (!new_buf) {
             // an error was set in the resize function, so we just return here.
             return;
         }
 
-        new_pos = (void *)((size_t)new_buf + data_length);
+        new_pos = new_buf + data_length;
 
         *pos = new_pos;
         *buf = new_buf;
+        *buf_size = new_size;
     }
 
     **pos = ch;

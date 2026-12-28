@@ -45,11 +45,7 @@ which accompanied this distribution.
 #include <stdlib.h>
 #include <stdio.h>
 
-#if defined(__CPLUSPLUS__) || defined(__cplusplus)
-extern "C"
-{
-#endif
-
+// clang-format off
 #define VC7bitProp                      "7BIT"
 #define VC8bitProp                      "8BIT"
 #define VCAAlarmProp                    "AALARM"
@@ -213,98 +209,102 @@ extern "C"
 
 #define XPilotIdProp                    "X-PILOTID"
 #define XPilotStatusProp                "X-PILOTSTAT"
+// clang-format on
 
-    typedef struct VObject VObject;
+#if defined(__CPLUSPLUS__) || defined(__cplusplus)
+extern "C" {
+#endif
 
-    typedef struct VObjectIterator
-    {
-        VObject *start;
-        VObject *next;
-    } VObjectIterator;
+typedef struct VObject VObject;
 
-    LIBICAL_VCAL_EXPORT VObject *newVObject(const char *id);
-    LIBICAL_VCAL_EXPORT void deleteVObject(VObject *p);
-    LIBICAL_VCAL_EXPORT char *dupStr(const char *s, size_t size);
-    LIBICAL_VCAL_EXPORT void deleteStr(const char *p);
-    LIBICAL_VCAL_EXPORT void unUseStr(const char *s);
+typedef struct VObjectIterator {
+    VObject *start;
+    VObject *next;
+} VObjectIterator;
 
-    LIBICAL_VCAL_EXPORT void setVObjectName(VObject *o, const char *id);
-    LIBICAL_VCAL_EXPORT void setVObjectStringZValue(VObject *o, const char *s);
-    LIBICAL_VCAL_EXPORT void setVObjectStringZValue_(VObject *o, const char *s);
-    LIBICAL_VCAL_EXPORT void setVObjectUStringZValue(VObject *o, const wchar_t *s);
-    LIBICAL_VCAL_EXPORT void setVObjectUStringZValue_(VObject *o, const wchar_t *s);
-    LIBICAL_VCAL_EXPORT void setVObjectIntegerValue(VObject *o, unsigned int i);
-    LIBICAL_VCAL_EXPORT void setVObjectLongValue(VObject *o, unsigned long l);
-    LIBICAL_VCAL_EXPORT void setVObjectAnyValue(VObject *o, void *t);
-    LIBICAL_VCAL_EXPORT VObject *setValueWithSize(VObject *prop, void *val, unsigned int size);
-    LIBICAL_VCAL_EXPORT VObject *setValueWithSize_(VObject *prop, void *val, unsigned int size);
+LIBICAL_VCAL_EXPORT VObject *newVObject(const char *id);
+LIBICAL_VCAL_EXPORT void deleteVObject(VObject *p);
+LIBICAL_VCAL_EXPORT char *dupStr(const char *s, size_t size);
+LIBICAL_VCAL_EXPORT void deleteStr(const char *p);
+LIBICAL_VCAL_EXPORT void unUseStr(const char *s);
 
-    LIBICAL_VCAL_EXPORT const char *vObjectName(const VObject *o);
-    LIBICAL_VCAL_EXPORT const char *vObjectStringZValue(VObject *o);
-    LIBICAL_VCAL_EXPORT const wchar_t *vObjectUStringZValue(VObject *o);
-    LIBICAL_VCAL_EXPORT unsigned int vObjectIntegerValue(VObject *o);
-    LIBICAL_VCAL_EXPORT unsigned long vObjectLongValue(VObject *o);
-    LIBICAL_VCAL_EXPORT void *vObjectAnyValue(VObject *o);
-    LIBICAL_VCAL_EXPORT VObject *vObjectVObjectValue(VObject *o);
-    LIBICAL_VCAL_EXPORT void setVObjectVObjectValue(VObject *o, VObject *p);
+LIBICAL_VCAL_EXPORT void setVObjectName(VObject *o, const char *id);
+LIBICAL_VCAL_EXPORT void setVObjectStringZValue(VObject *o, const char *s);
+LIBICAL_VCAL_EXPORT void setVObjectStringZValue_(VObject *o, const char *s);
+LIBICAL_VCAL_EXPORT void setVObjectUStringZValue(VObject *o, const wchar_t *s);
+LIBICAL_VCAL_EXPORT void setVObjectUStringZValue_(VObject *o, const wchar_t *s);
+LIBICAL_VCAL_EXPORT void setVObjectIntegerValue(VObject *o, unsigned int i);
+LIBICAL_VCAL_EXPORT void setVObjectLongValue(VObject *o, unsigned long l);
+LIBICAL_VCAL_EXPORT void setVObjectAnyValue(VObject *o, void *t);
+LIBICAL_VCAL_EXPORT VObject *setValueWithSize(VObject *prop, void *val, unsigned int size);
+LIBICAL_VCAL_EXPORT VObject *setValueWithSize_(VObject *prop, void *val, unsigned int size);
 
-    LIBICAL_VCAL_EXPORT VObject *addVObjectProp(VObject *o, VObject *p);
-    LIBICAL_VCAL_EXPORT VObject *addProp(VObject *o, const char *id);
-    LIBICAL_VCAL_EXPORT VObject *addPropValue(VObject *o, const char *p, const char *v);
-    LIBICAL_VCAL_EXPORT VObject *addPropSizedValue_(VObject *o, const char *p, const char *v,
-                                                    unsigned int size);
-    LIBICAL_VCAL_EXPORT VObject *addPropSizedValue(VObject *o, const char *p, const char *v,
-                                                   unsigned int size);
-    LIBICAL_VCAL_EXPORT VObject *addGroup(VObject *o, const char *g);
-    LIBICAL_VCAL_EXPORT void addList(VObject ** o, VObject *p);
+LIBICAL_VCAL_EXPORT const char *vObjectName(const VObject *o);
+LIBICAL_VCAL_EXPORT const char *vObjectStringZValue(VObject *o);
+LIBICAL_VCAL_EXPORT const wchar_t *vObjectUStringZValue(VObject *o);
+LIBICAL_VCAL_EXPORT unsigned int vObjectIntegerValue(VObject *o);
+LIBICAL_VCAL_EXPORT unsigned long vObjectLongValue(VObject *o);
+LIBICAL_VCAL_EXPORT void *vObjectAnyValue(VObject *o);
+LIBICAL_VCAL_EXPORT VObject *vObjectVObjectValue(VObject *o);
+LIBICAL_VCAL_EXPORT void setVObjectVObjectValue(VObject *o, VObject *p);
 
-    LIBICAL_VCAL_EXPORT VObject *isAPropertyOf(VObject *o, const char *id);
+LIBICAL_VCAL_EXPORT VObject *addVObjectProp(VObject *o, VObject *p);
+LIBICAL_VCAL_EXPORT VObject *addProp(VObject *o, const char *id);
+LIBICAL_VCAL_EXPORT VObject *addPropValue(VObject *o, const char *p, const char *v);
+LIBICAL_VCAL_EXPORT VObject *addPropSizedValue_(VObject *o, const char *p, const char *v,
+                                                unsigned int size);
+LIBICAL_VCAL_EXPORT VObject *addPropSizedValue(VObject *o, const char *p, const char *v,
+                                               unsigned int size);
+LIBICAL_VCAL_EXPORT VObject *addGroup(VObject *o, const char *g);
+LIBICAL_VCAL_EXPORT void addList(VObject **o, VObject *p);
 
-    LIBICAL_VCAL_EXPORT VObject *nextVObjectInList(const VObject *o);
-    LIBICAL_VCAL_EXPORT void initPropIterator(VObjectIterator * i, VObject *o);
-    LIBICAL_VCAL_EXPORT int moreIteration(const VObjectIterator * i);
-    LIBICAL_VCAL_EXPORT VObject *nextVObject(VObjectIterator * i);
+LIBICAL_VCAL_EXPORT VObject *isAPropertyOf(VObject *o, const char *id);
 
-    LIBICAL_VCAL_EXPORT char *writeMemVObject(char *s, int *len, VObject *o);
-    LIBICAL_VCAL_EXPORT char *writeMemVObjects(char *s, int *len, VObject *list);
+LIBICAL_VCAL_EXPORT VObject *nextVObjectInList(const VObject *o);
+LIBICAL_VCAL_EXPORT void initPropIterator(VObjectIterator *i, VObject *o);
+LIBICAL_VCAL_EXPORT int moreIteration(const VObjectIterator *i);
+LIBICAL_VCAL_EXPORT VObject *nextVObject(VObjectIterator *i);
 
-    LIBICAL_VCAL_EXPORT const char *lookupStr(const char *s);
-    LIBICAL_VCAL_EXPORT void cleanStrTbl(void);
+LIBICAL_VCAL_EXPORT char *writeMemVObject(char *s, int *len, VObject *o);
+LIBICAL_VCAL_EXPORT char *writeMemVObjects(char *s, int *len, VObject *list);
 
-    LIBICAL_VCAL_EXPORT void cleanVObject(VObject *o);
-    LIBICAL_VCAL_EXPORT void cleanVObjects(VObject *list);
+LIBICAL_VCAL_EXPORT const char *lookupStr(const char *s);
+LIBICAL_VCAL_EXPORT void cleanStrTbl(void);
 
-    LIBICAL_VCAL_EXPORT const char *lookupProp(const char *str);
-    LIBICAL_VCAL_EXPORT const char *lookupProp_(const char *str);
+LIBICAL_VCAL_EXPORT void cleanVObject(VObject *o);
+LIBICAL_VCAL_EXPORT void cleanVObjects(VObject *list);
 
-    LIBICAL_VCAL_EXPORT wchar_t *fakeUnicode(const char *ps, size_t *bytes);
-    LIBICAL_VCAL_EXPORT int uStrLen(const wchar_t *u);
-    LIBICAL_VCAL_EXPORT char *fakeCString(const wchar_t *u);
+LIBICAL_VCAL_EXPORT const char *lookupProp(const char *str);
+LIBICAL_VCAL_EXPORT const char *lookupProp_(const char *str);
 
-    LIBICAL_VCAL_EXPORT void printVObjectToFile(const char *fname, VObject *o);
-    LIBICAL_VCAL_EXPORT void printVObjectsToFile(const char *fname, VObject *list);
-    LIBICAL_VCAL_EXPORT void writeVObjectToFile(const char *fname, VObject *o);
-    LIBICAL_VCAL_EXPORT void writeVObjectsToFile(const char *fname, VObject *list);
+LIBICAL_VCAL_EXPORT wchar_t *fakeUnicode(const char *ps, size_t *bytes);
+LIBICAL_VCAL_EXPORT int uStrLen(const wchar_t *u);
+LIBICAL_VCAL_EXPORT char *fakeCString(const wchar_t *u);
 
-    LIBICAL_VCAL_EXPORT int vObjectValueType(const VObject *o);
+LIBICAL_VCAL_EXPORT void printVObjectToFile(const char *fname, VObject *o);
+LIBICAL_VCAL_EXPORT void printVObjectsToFile(const char *fname, VObject *list);
+LIBICAL_VCAL_EXPORT void writeVObjectToFile(const char *fname, VObject *o);
+LIBICAL_VCAL_EXPORT void writeVObjectsToFile(const char *fname, VObject *list);
+
+LIBICAL_VCAL_EXPORT int vObjectValueType(const VObject *o);
 
 /* return type of vObjectValueType: */
-#define VCVT_NOVALUE    0
-    /* if the VObject has no value associated with it. */
-#define VCVT_STRINGZ    1
-    /* if the VObject has value set by setVObjectStringZValue. */
-#define VCVT_USTRINGZ   2
-    /* if the VObject has value set by setVObjectUStringZValue. */
-#define VCVT_UINT               3
-    /* if the VObject has value set by setVObjectIntegerValue. */
-#define VCVT_ULONG              4
-    /* if the VObject has value set by setVObjectLongValue. */
-#define VCVT_RAW                5
-    /* if the VObject has value set by setVObjectAnyValue. */
-#define VCVT_VOBJECT    6
-    /* if the VObject has value set by setVObjectVObjectValue. */
+#define VCVT_NOVALUE 0
+/* if the VObject has no value associated with it. */
+#define VCVT_STRINGZ 1
+/* if the VObject has value set by setVObjectStringZValue. */
+#define VCVT_USTRINGZ 2
+/* if the VObject has value set by setVObjectUStringZValue. */
+#define VCVT_UINT 3
+/* if the VObject has value set by setVObjectIntegerValue. */
+#define VCVT_ULONG 4
+/* if the VObject has value set by setVObjectLongValue. */
+#define VCVT_RAW 5
+/* if the VObject has value set by setVObjectAnyValue. */
+#define VCVT_VOBJECT 6
+/* if the VObject has value set by setVObjectVObjectValue. */
 
-    extern const char **fieldedProp;
+extern const char **fieldedProp;
 
 /* NOTE regarding printVObject and writeVObject
 
@@ -317,12 +317,11 @@ your build directly then you may find them a more convenient API
 and you can go ahead and use them. If you try to use them with
 the DLL LIB you will get a link error.
 */
-    extern void printVObject(FILE *fp, VObject *o);
-    extern void writeVObject(FILE *fp, VObject *o);
+extern void printVObject(FILE *fp, VObject *o);
+extern void writeVObject(FILE *fp, VObject *o);
 
 #if defined(__CPLUSPLUS__) || defined(__cplusplus)
 }
-
 #endif
 
 #endif /* VOBJECT_H */

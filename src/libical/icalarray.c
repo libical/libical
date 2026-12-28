@@ -22,6 +22,7 @@
 #include "icalmemory.h"
 #include "qsort_gen.h"
 
+#include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -37,14 +38,20 @@ icalarray *icalarray_new(size_t element_size, size_t increment_size)
 {
     icalarray *array;
 
-    array = (icalarray *)icalmemory_new_buffer(sizeof(icalarray));
-    if (!array) {
+    if (!increment_size) {
+        increment_size = ICALARRAY_DEFAULT_INCREMENT_SIZE;
+    }
+
+    if (element_size && increment_size > SIZE_MAX / element_size) {
+        /* chunk byte size would overflow */
         icalerror_set_errno(ICAL_NEWFAILED_ERROR);
         return NULL;
     }
 
-    if (!increment_size) {
-        increment_size = ICALARRAY_DEFAULT_INCREMENT_SIZE;
+    array = (icalarray *)icalmemory_new_buffer(sizeof(icalarray));
+    if (!array) {
+        icalerror_set_errno(ICAL_NEWFAILED_ERROR);
+        return NULL;
     }
 
     array->element_size = element_size;
@@ -74,6 +81,11 @@ icalarray *icalarray_copy(const icalarray *originalarray)
         return NULL;
     }
 
+    if (chunks > SIZE_MAX / sizeof(void *)) {
+        icalerror_set_errno(ICAL_ALLOCATION_ERROR);
+        icalarray_free(array);
+        return NULL;
+    }
     array->chunks = (void **)icalmemory_new_buffer(chunks * sizeof(void *));
     if (array->chunks) {
         for (size_t chunk = 0; chunk < chunks; chunk++) {
@@ -201,6 +213,13 @@ static void icalarray_expand(icalarray *array, size_t space_needed)
     num_new_chunks = (space_needed + array->increment_size - 1) / array->increment_size;
     if (!num_new_chunks) {
         num_new_chunks = 1;
+    }
+
+    if (num_new_chunks > SIZE_MAX / sizeof(void *) - num_chunks ||
+        num_new_chunks > (SIZE_MAX - array->space_allocated) / array->increment_size) {
+        /* chunk table or element count would overflow */
+        icalerror_set_errno(ICAL_ALLOCATION_ERROR);
+        return;
     }
 
     new_chunks = (void **)icalmemory_new_buffer((num_chunks + num_new_chunks) * sizeof(void *));

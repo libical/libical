@@ -17,9 +17,10 @@ set -o pipefail
 COVVERS=2024.12.1
 ME="winter@kde.org"
 
-if (test ! -x "$HOME/projects/cov-analysis-linux64-$COVVERS/bin"); then
+covPath="/opt/cov-analysis-linux64-$COVVERS/bin"
+if (test ! -x "$covPath"); then
   echo "Sorry, cannot locate your coverity analysis tools"
-  echo "Looking for $HOME/projects/cov-analysis-linux64-$COVVERS"
+  echo "Looking for $covPath"
   exit 1
 fi
 
@@ -33,7 +34,7 @@ rm -rf $builddir
 mkdir $builddir
 cd "$builddir" || exit 1
 cmake -G Ninja -DCMAKE_BUILD_TYPE=Debug -DLIBICAL_GOBJECT_INTROSPECTION=False -DLIBICAL_GLIB=False -DLIBICAL_GLIB_BUILD_DOCS=False -DLIBICAL_ENABLE_BUILTIN_TZDATA=False -DLIBICAL_JAVA_BINDINGS=False ..
-PATH=$HOME/projects/cov-analysis-linux64-$COVVERS/bin:$PATH cov-build --dir cov-int ninja || exit 1
+PATH=$covPath:$PATH cov-build --dir cov-int ninja || exit 1
 
 set +e
 declare -i errors
@@ -46,7 +47,7 @@ if (test $errors -gt 0); then
 fi
 set -e
 
-tar czvf libical.tgz cov-int || exit 1
+tar czf libical.tgz cov-int || exit 1
 
 packageVersion=$(grep 'set[[:space:]]*([[:space:]]*PACKAGE_VERSION.*"[[:digit:]]' LibIcalConfigVersion.cmake | cut -d\" -f2)
 curl --form token=j3ZIRWijLkYWhRzEuJEVgg \

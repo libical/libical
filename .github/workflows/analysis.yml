@@ -1,0 +1,62 @@
+name: Static analysis
+permissions:
+  contents: read
+on: # yamllint disable-line rule:truthy
+  - push
+  - pull_request
+# a new push to a pull request cancels its earlier run; every other run gets its own group
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+# findings are reported in each job's summary and as annotations, and never fail the run
+jobs:
+  cppcheck:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install cppcheck
+        run: |
+          sudo apt update
+          sudo apt-get -y install cppcheck
+      - name: Run cppcheck
+        # runs only the cppcheck test from scripts/buildtests.sh. It fails on findings, which
+        # are reported below, so only a failure for another reason fails this step
+        shell: bash
+        run: |
+          cppcheck --version
+          scripts/buildtests.sh --no-cmake-compat --reverse --no-cppcheck 2>&1 | tee cppcheck.txt ||
+            grep -q 'warnings encountered' cppcheck.txt
+      - name: Report findings
+        if: ${{ !cancelled() }}
+        run: .github/scripts/report-findings.sh cppcheck cppcheck.txt
+
+  clang-tidy:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 15
+    env:
+      CC: clang
+      CXX: clang++
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install dependencies
+        run: |
+          sudo apt update
+          sudo apt-get -y install clang clang-tidy cmake ninja-build libicu-dev libdb-dev libglib2.0-dev libxml2-dev
+      - name: Configure and build project
+        # generated headers must exist before clang-tidy can parse the sources
+        run: |
+          cmake --preset ci-analysis -B build
+          cmake --build build
+      - name: Run clang-tidy
+        # findings are reported below; don't fail the job even if clang-tidy exits non-zero
+        continue-on-error: true
+        # bash adds pipefail, so a clang-tidy failure isn't hidden by tee
+        shell: bash
+        run: |
+          clang-tidy --version
+          # only the project's own sources, not those generated in the build directory
+          run-clang-tidy -p build -j4 -quiet "^$GITHUB_WORKSPACE/(src|vzic|examples)/" 2>&1 | tee clang-tidy.txt
+      - name: Report findings
+        if: ${{ !cancelled() }}
+        run: .github/scripts/report-findings.sh clang-tidy clang-tidy.txt
