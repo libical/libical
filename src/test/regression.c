@@ -6719,6 +6719,33 @@ static void test_tzid_path_traversal(void)
     icalerror_set_errors_are_fatal(estate);
 }
 
+static void test_tzif_zero_transitions_with_dst_footer(void)
+{
+    const bool estate = icalerror_get_errors_are_fatal();
+    const bool builtin = icaltimezone_get_builtin_tzdata();
+    icaltimezone *zone;
+    icalcomponent *comp;
+
+    icalerror_set_errors_are_fatal(false);
+
+    /* test-data/tzif-zero-dst is a v2 TZif file with no transitions and a
+       POSIX footer that uses DST rules. Loading it used to write one
+       synthesized transition past the end of the transition arrays. */
+    icaltimezone_set_builtin_tzdata(false);
+    icaltimezone_free_builtin_timezones();
+    icaltimezone_set_system_zone_directory(TEST_DATADIR);
+
+    zone = icaltimezone_get_builtin_timezone("tzif-zero-dst");
+    ok("zero-transition TZif with DST footer loads", zone != NULL);
+    comp = zone ? icaltimezone_get_component(zone) : NULL;
+    ok("zero-transition TZif with DST footer builds a VTIMEZONE", comp != NULL);
+
+    icaltimezone_free_builtin_timezones();
+    icaltimezone_set_system_zone_directory(NULL);
+    icaltimezone_set_builtin_tzdata(builtin);
+    icalerror_set_errors_are_fatal(estate);
+}
+
 static void test_tzid_with_utc_time(void)
 {
     const char *strcomp =
@@ -10278,6 +10305,7 @@ int main(int argc, const char *argv[])
     test_run("Test setting/unsetting zoneinfo dir", test_zoneinfo_stuff, do_test, do_header);
     test_run("Test system Etc zones", test_system_etc_zones, do_test, do_header);
     test_run("Test TZID path traversal is rejected", test_tzid_path_traversal, do_test, do_header);
+    test_run("Test zero-transition TZif with DST footer", test_tzif_zero_transitions_with_dst_footer, do_test, do_header);
     test_run("Test TZID with UTC time", test_tzid_with_utc_time, do_test, do_header);
     test_run("Test RECURRENCE-ID TZID", test_recur_tzid, do_test, do_header);
     test_run("Test kind_to_string", test_kind_to_string, do_test, do_header);
