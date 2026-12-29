@@ -317,6 +317,16 @@ bool icaldurationtype_is_bad_duration(struct icaldurationtype d)
     return (d.is_neg == -1);
 }
 
+static unsigned long long duration_to_seconds(struct icaldurationtype dur)
+{
+    /* The field values are at most UINT_MAX, so the total always fits in 64 bits. */
+    return (unsigned long long)dur.seconds +
+           60ULL * ((unsigned long long)dur.minutes +
+                    60ULL * ((unsigned long long)dur.hours +
+                             24ULL * ((unsigned long long)dur.days +
+                                      7ULL * (unsigned long long)dur.weeks)));
+}
+
 struct icaltimetype icalduration_extend(struct icaltimetype t, struct icaldurationtype d)
 {
     struct icaltimetype t_days;
@@ -324,13 +334,8 @@ struct icaltimetype icalduration_extend(struct icaltimetype t, struct icaldurati
 
     /* Overflow durations are errors, as in the as_seconds converters.
        Reject them here too, before adding a field to an int time field
-       can overflow. The field values are at most UINT_MAX, so the
-       total always fits in 64 bits. */
-    total_seconds = (unsigned long long)d.seconds +
-                    60ULL * ((unsigned long long)d.minutes +
-                             60ULL * ((unsigned long long)d.hours +
-                                      24ULL * ((unsigned long long)d.days +
-                                               7ULL * (unsigned long long)d.weeks)));
+       can overflow. */
+    total_seconds = duration_to_seconds(d);
     if (icaldurationtype_is_bad_duration(d) ||
         total_seconds > (unsigned long long)INT_MAX ||
         (!d.is_neg && t.second > INT_MAX - (int)d.seconds) ||
@@ -415,11 +420,7 @@ struct icaldurationtype icaldurationtype_normalize(struct icaldurationtype dur)
 
     /* Reject overflow durations instead of wrapping the unsigned
        arithmetic below. */
-    total_seconds = (unsigned long long)dur.seconds +
-                    60ULL * ((unsigned long long)dur.minutes +
-                             60ULL * ((unsigned long long)dur.hours +
-                                      24ULL * ((unsigned long long)dur.days +
-                                               7ULL * (unsigned long long)dur.weeks)));
+    total_seconds = duration_to_seconds(dur);
     if (icaldurationtype_is_bad_duration(dur) ||
         total_seconds > (unsigned long long)INT_MAX) {
         icalerror_set_errno(ICAL_MALFORMEDDATA_ERROR);
