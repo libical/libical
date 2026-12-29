@@ -2603,6 +2603,31 @@ static void test_period(void)
     str_is(str, icalvalue_as_ical_string(v), str);
 
     icalvalue_free(v);
+
+    /* the part after the '/' is neither a time nor a duration */
+    const char *const bad_periods[] = {
+        "19971015T050000Z/garbage",
+        "19971015T050000Z/19971015T0600",
+        "19971015T050000Z/PT99999999999H",
+        NULL};
+
+    const bool estate = icalerror_get_errors_are_fatal();
+    icalerror_set_errors_are_fatal(false);
+    for (int i = 0; bad_periods[i] != NULL; i++) {
+        str = bad_periods[i];
+        icalerror_clear_errno();
+        p = icalperiodtype_from_string(str);
+        ok(str, icalperiodtype_is_null_period(p));
+        ok("icalerrno is ICAL_MALFORMEDDATA_ERROR", (icalerrno == ICAL_MALFORMEDDATA_ERROR));
+
+        v = icalvalue_new_from_string(ICAL_PERIOD_VALUE, str);
+        ok("no PERIOD value", (v == NULL));
+
+        v = icalvalue_new_from_string(ICAL_DATETIMEPERIOD_VALUE, str);
+        ok("no DATE-TIME or PERIOD value", (v == NULL));
+    }
+    icalerror_clear_errno();
+    icalerror_set_errors_are_fatal(estate);
 }
 
 static void test_strings(void)
