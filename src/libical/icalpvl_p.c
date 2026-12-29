@@ -311,6 +311,94 @@ void icalpvl_insert_ordered(icalpvl_list L, icalpvl_comparef f, void *d)
 }
 
 /**
+ * Merge two sorted element chains, keeping the order of equal elements.
+ * The merged chain is NULL-terminated through @p next; @p prior links are
+ * rebuilt by icalpvl_sort() once the whole list is sorted.
+ */
+static struct icalpvl_elem_t *icalpvl_merge(struct icalpvl_elem_t *a,
+                                            struct icalpvl_elem_t *b,
+                                            icalpvl_comparef f)
+{
+    struct icalpvl_elem_t dummy;
+    struct icalpvl_elem_t *tail = &dummy;
+
+    dummy.next = 0;
+    while (a != 0 && b != 0) {
+        if ((*f)(a->d, b->d) <= 0) {
+            tail->next = a;
+            a = a->next;
+        } else {
+            tail->next = b;
+            b = b->next;
+        }
+        tail = tail->next;
+    }
+    tail->next = (a != 0) ? a : b;
+
+    return dummy.next;
+}
+
+static struct icalpvl_elem_t *icalpvl_mergesort(struct icalpvl_elem_t *head,
+                                                int count,
+                                                icalpvl_comparef f)
+{
+    struct icalpvl_elem_t *left, *right, *mid;
+    int i, left_count;
+
+    if (count <= 1) {
+        if (head != 0) {
+            head->next = 0;
+        }
+        return head;
+    }
+
+    left_count = count / 2;
+    mid = head;
+    for (i = 1; i < left_count; i++) {
+        mid = mid->next;
+    }
+    right = mid->next;
+    mid->next = 0;
+    left = head;
+
+    left = icalpvl_mergesort(left, left_count, f);
+    right = icalpvl_mergesort(right, count - left_count, f);
+
+    return icalpvl_merge(left, right, f);
+}
+
+/**
+ * Sort the list in place with a stable merge sort.
+ *
+ * Building a sorted list with repeated icalpvl_insert_ordered() calls is
+ * quadratic when each new element lands near the tail but below it,
+ * because every insertion rescans the list from the head. Sorting the
+ * collected elements instead costs O(n log n) comparisons regardless of
+ * the input order.
+ *
+ * @param L     The list to sort
+ * @param f     Pointer to a comparison function
+ */
+void icalpvl_sort(icalpvl_list L, icalpvl_comparef f)
+{
+    struct icalpvl_elem_t *e, *prior;
+
+    if (L == 0 || L->count <= 1) {
+        return;
+    }
+
+    L->head = icalpvl_mergesort(L->head, L->count, f);
+
+    prior = 0;
+    for (e = L->head; e != 0; e = e->next) {
+        e->prior = prior;
+        prior = e;
+    }
+    L->tail = prior;
+    L->p = 0;
+}
+
+/**
  * @brief Add a new item after the referenced element.
  * @param L     The list to operate on
  * @param P     The list element to add the item after

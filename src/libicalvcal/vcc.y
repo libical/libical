@@ -144,6 +144,7 @@ static char lexGetc_(void);
 static char* lexGetDataFromBase64(void);
 static char* lexGetQuotedPrintable(void);
 static char* lexGetWord(void);
+static char* lexGetQuotedWord(void);
 static int lexLookahead(void);
 static char* lexLookaheadWord(void);
 static void lexPopMode(int top);
@@ -152,6 +153,7 @@ static void lexSkipLookahead(void);
 static void lexSkipLookaheadWord(void);
 static void lexSkipWhite(void);
 static char* lexStr(void);
+static void lexFreeStr(const char *s);
 static int lexWithinMode(enum LexMode mode);
 static void enterAttr(const char *s1, const char *s2);
 static void enterProps(const char *s);
@@ -199,10 +201,10 @@ mime: vobjects
         ;
 
 vobjects: vobject
-        { addList(&vObjList, $1); curObj = 0; }
+        { curObj = 0; }
         vobjects
         | vobject
-                { addList(&vObjList, $1); curObj = 0; }
+                { curObj = 0; }
         ;
 
 vobject: vcard
@@ -218,7 +220,7 @@ vcard:
         items END_VCARD
         {
         lexPopMode(0);
-        $$ = popVObject();
+        $$ = popVObject(); addList(&vObjList, $$);
         }
         | BEGIN_VCARD
         {
@@ -228,7 +230,7 @@ vcard:
         END_VCARD
         {
         lexPopMode(0);
-        $$ = popVObject();
+        $$ = popVObject(); addList(&vObjList, $$);
         }
         ;
 
@@ -295,11 +297,11 @@ vcal:
         { if (!pushVObject(VCCalProp)) YYERROR; }
         calitems
         END_VCAL
-        { $$ = popVObject(); }
+        { $$ = popVObject(); addList(&vObjList, $$); }
         | BEGIN_VCAL
         { if (!pushVObject(VCCalProp)) YYERROR; }
         END_VCAL
-        { $$ = popVObject(); }
+        { $$ = popVObject(); addList(&vObjList, $$); }
         ;
 
 calitems: calitem calitems
@@ -427,13 +429,13 @@ static void enterValues(const char *value)
             }
         }
     }
-    deleteStr(value);
+    lexFreeStr(value);
     }
 
 static void enterProps(const char *s)
     {
     curProp = addGroup(curObj,s);
-    deleteStr(s);
+    lexFreeStr(s);
     }
 
 static void enterAttr(const char *s1, const char *s2)
@@ -453,7 +455,7 @@ static void enterAttr(const char *s1, const char *s2)
     else if (strcasecmp(p1,VCQuotedPrintableProp) == 0
             || (p2 && strcasecmp(p2,VCQuotedPrintableProp)==0))
         lexPushMode(L_QUOTED_PRINTABLE);
-    deleteStr(s1); deleteStr(s2);
+    lexFreeStr(s1); lexFreeStr(s2);
     }
 
 
@@ -461,6 +463,11 @@ static void enterAttr(const char *s1, const char *s2)
 #define MAX_LEX_LOOKAHEAD 64
 #define MAX_LEX_MODE_STACK_SIZE 10
 #define LEXMODE() (lexBuf.lexModeStack[lexBuf.lexModeStackTop])
+
+struct LexStrItem {
+    char *s;
+    struct LexStrItem *next;
+    };
 
 struct LexBuf {
         /* input */
@@ -486,6 +493,10 @@ struct LexBuf {
     unsigned long maxToken;
     char *strs;
     unsigned long strsLen;
+        /* strings made by lexStr() that nobody has released yet */
+    struct LexStrItem *strItems;
+        /* the last token was EQ, so a parameter value comes next */
+    int afterEq;
     } lexBuf;
 
 static void lexPushMode(enum LexMode mode)
@@ -612,8 +623,33 @@ static void lexAppendc(int c)
         }
     }
 
+/* The parser drops token values without freeing them when it recovers from a
+   syntax error or gives up, so remember each string until lexFreeStr(). */
 static char* lexStr() {
-    return dupStr(lexBuf.strs,(size_t)lexBuf.strsLen+1);
+    char *s = dupStr(lexBuf.strs,(size_t)lexBuf.strsLen+1);
+    struct LexStrItem *item;
+    if (!s) return 0;
+    item = (struct LexStrItem*)malloc(sizeof(struct LexStrItem));
+    if (item) {
+        item->s = s;
+        item->next = lexBuf.strItems;
+        lexBuf.strItems = item;
+        }
+    return s;
+    }
+
+/* free a string returned by lexStr() */
+static void lexFreeStr(const char *s)
+    {
+    struct LexStrItem **p = &lexBuf.strItems;
+    while (*p && (*p)->s != s)
+        p = &(*p)->next;
+    if (*p) {
+        struct LexStrItem *item = *p;
+        *p = item->next;
+        free(item);
+        }
+    deleteStr(s);
     }
 
 static void lexSkipWhite() {
@@ -634,6 +670,37 @@ static char* lexGetWord() {
         lexSkipLookahead();
         c = lexLookahead();
         }
+    lexAppendc(0);
+    return lexStr();
+    }
+
+/* Read a parameter value in double quotes (RFC 6350 section 5). The quotes are
+   not part of the value, which may contain ';', ':' and ','. Returns 0 if the
+   closing quote is missing. */
+static char* lexGetQuotedWord() {
+    int c;
+    lexClearToken();
+    lexSkipLookahead(); /* the opening quote */
+    c = lexLookahead();
+    while (c != '"') {
+        if (c == ((char) EOF))
+            return 0;
+        if (c == '\n') {
+            /* allow a folded line, but nothing else */
+            lexSkipLookahead();
+            ++mime_lineNum;
+            c = lexLookahead();
+            if (c != ' ' && c != '\t')
+                return 0;
+            lexSkipLookahead();
+            c = lexLookahead();
+            continue;
+            }
+        lexAppendc(c);
+        lexSkipLookahead();
+        c = lexLookahead();
+        }
+    lexSkipLookahead(); /* the closing quote */
     lexAppendc(0);
     return lexStr();
     }
@@ -755,7 +822,7 @@ static int match_begin_name(int end) {
         else if (!strcasecmp(n,"vcalendar")) token = end?END_VCAL:BEGIN_VCAL;
         else if (!strcasecmp(n,"vevent")) token = end?END_VEVENT:BEGIN_VEVENT;
         else if (!strcasecmp(n,"vtodo")) token = end?END_VTODO:BEGIN_VTODO;
-        deleteStr(n);
+        lexFreeStr(n);
         return token;
         }
     return 0;
@@ -783,15 +850,25 @@ void initLex(const char *inputstring, unsigned long inputlen, FILE *inputfile)
     lexBuf.maxToken = MAXTOKEN;
     lexBuf.strs = (char*)malloc(MAXTOKEN);
     lexBuf.strsLen = 0;
+    lexBuf.strItems = 0;
+    lexBuf.afterEq = 0;
 
     }
 
 static void finiLex() {
-    VObject* vobj;
+    VObject* vobj, *topobj = 0;
     while(vobj = popVObject(), vobj) {
-        cleanVObject(vobj);
+        topobj = vobj;
     }
+    if(topobj)
+        cleanVObject(topobj);
     free(lexBuf.strs);
+    while (lexBuf.strItems) {
+        struct LexStrItem *item = lexBuf.strItems;
+        lexBuf.strItems = item->next;
+        deleteStr(item->s);
+        free(item);
+        }
     }
 
 
@@ -917,7 +994,7 @@ static int match_begin_end_name(int end) {
         }
     else if (token != 0) {
         lexSkipLookaheadWord();
-        deleteStr(yylval.str);
+        lexFreeStr(yylval.str);
         DBG_(("db: begin/end %d\n", token));
         return token;
         }
@@ -1116,6 +1193,8 @@ int yylex() {
         }
     else {
         /* normal mode */
+        int afterEq = lexBuf.afterEq;
+        lexBuf.afterEq = 0;
         while (1) {
             int c = lexGetc();
             switch(c) {
@@ -1136,6 +1215,7 @@ int yylex() {
                     return SEMICOLON;
                 case '=':
                     DBG_(("db: EQ\n"));
+                    lexBuf.afterEq = 1;
                     return EQ;
                 /* ignore whitespace in this mode */
                 case '\t':
@@ -1161,6 +1241,22 @@ int yylex() {
                             DBG_(("db: ID '%s'\n", t));
                             return ID;
                             }
+                        }
+                    else if (afterEq && c == '"') {
+                        /* a quoted parameter value (RFC 6350 section 5) */
+                        char *t = lexGetQuotedWord();
+                        if (!t) return 0;
+                        DBG_(("db: ID '%s'\n", t));
+                        yylval.str = t;
+                        return ID;
+                        }
+                    else if (afterEq && !iscntrl((unsigned char)c)) {
+                        /* a parameter value that does not start with a
+                           letter, such as the 1 in PREF=1 */
+                        char *t = lexGetWord();
+                        DBG_(("db: ID '%s'\n", t));
+                        yylval.str = t;
+                        return ID;
                         }
                     else {
                         /* unknown token */
@@ -1190,6 +1286,8 @@ static VObject* Parse_MIMEHelper()
 
     if (yyparse() != 0) {
         finiLex();
+        cleanVObjects(vObjList);
+        vObjList = 0;
         return 0;
     }
 
