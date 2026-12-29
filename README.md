@@ -54,7 +54,7 @@ For new releases please refer to our [Change Log](CHANGELOG.md) for a high-level
 overview of changes since the previous version.
 
 See the [C API documentation](https://libical.github.io/libical/v4/apidocs/) and
-[glibc API documentation](https://libical.github.io/libical/v4/libical-glib/).
+[glibc API documentation](https://libical.github.io/docs/v4/libical-glib/).
 
 For a conceptual overview of the library, see [Using Libical](UsingLibical.md).
 In the source distribution, you'll find more documentation in `docs/`, annotated
@@ -83,8 +83,8 @@ In no particular order:
   * [GNOME Todo](https://wiki.gnome.org/Apps/Todo)
   * and more GNOME apps...
 * KDE's [Kontact Suite](https://kontact.kde.org) including:
-  * [Akonadi framework](https://kontact.kde.org/components/akonadi.html)
-  * [KOrganizer calendar and scheduling component](https://kontact.kde.org/components/korganizer.html)
+  * [Akonadi framework](https://userbase.kde.org/Akonadi)
+  * [KOrganizer calendar and scheduling component](https://apps.kde.org/korganizer/)
   * and more KDE apps...
 
 ## Get Involved
