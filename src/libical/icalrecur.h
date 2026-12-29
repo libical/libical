@@ -12,33 +12,37 @@
 
 How to use:
 
-1) Get a rule and a start time from a component
+1) Get a rule and a start time from a component with an RRULE and a valid DTSTART
 
 @code
-        icalproperty rrule;
+        icalproperty *rrule;
         struct icalrecurrencetype *recur;
         struct icaltimetype dtstart;
 
-        rrule = icalcomponent_get_first_property(comp,ICAL_RRULE_PROPERTY);
+        rrule = icalcomponent_get_first_property(comp, ICAL_RRULE_PROPERTY);
         recur = icalproperty_get_rrule(rrule);
-        start = icalproperty_get_dtstart(dtstart);
+        dtstart = icalcomponent_get_dtstart(comp);
 @endcode
+
+The rule returned by icalproperty_get_rrule() is owned by the property.
 
 Or, just make them up:
 
 @code
         recur = icalrecurrencetype_new_from_string("FREQ=YEARLY;BYDAY=SU,WE");
-        dtstart = icaltime_from_string("19970101T123000")
+        dtstart = icaltime_from_string("19970101T123000");
 @endcode
 
 2) Create an iterator
 
 @code
         icalrecur_iterator *ritr;
-        ritr = icalrecur_iterator_new(recur, start);
+        ritr = icalrecur_iterator_new(recur, dtstart);
 @endcode
 
-3) Iterator over the occurrences
+Check that ritr is non-NULL before iterating.
+
+3) Iterate over the occurrences
 
 @code
         struct icaltimetype next;
@@ -52,11 +56,20 @@ Or, just make them up:
 Note that the time returned by icalrecur_iterator_next is in
 whatever timezone that dtstart is in.
 
-4) Deallocate a rule
+4) Free the iterator and release any rule you created
+
+@code
+        icalrecur_iterator_free(ritr);
+@endcode
+
+If you created the rule with icalrecurrencetype_new_from_string(),
+release your reference:
 
 @code
         icalrecurrencetype_unref(recur);
 @endcode
+
+Do not unref a borrowed rule obtained from icalproperty_get_rrule().
 
 The icalrecurrencetype object is reference counted. It will automatically be deallocated when the
 reference count goes to zero.
