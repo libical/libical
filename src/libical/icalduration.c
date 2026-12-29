@@ -330,14 +330,12 @@ static unsigned long long duration_to_seconds(struct icaldurationtype dur)
 struct icaltimetype icalduration_extend(struct icaltimetype t, struct icaldurationtype d)
 {
     struct icaltimetype t_days;
-    unsigned long long total_seconds;
 
     /* Overflow durations are errors, as in the as_seconds converters.
        Reject them here too, before adding a field to an int time field
        can overflow. */
-    total_seconds = duration_to_seconds(d);
     if (icaldurationtype_is_bad_duration(d) ||
-        total_seconds > (unsigned long long)INT_MAX ||
+        duration_to_seconds(d) > INT_MAX ||
         (!d.is_neg && t.second > INT_MAX - (int)d.seconds) ||
         (d.is_neg == 1 && t.second < INT_MIN + (int)d.seconds)) {
         icalerror_set_errno(ICAL_MALFORMEDDATA_ERROR);
@@ -416,13 +414,11 @@ struct icaldurationtype icalduration_from_times(struct icaltimetype t1, struct i
 struct icaldurationtype icaldurationtype_normalize(struct icaldurationtype dur)
 {
     struct icaldurationtype newdur = icaldurationtype_null_duration();
-    unsigned long long total_seconds;
 
     /* Reject overflow durations instead of wrapping the unsigned
        arithmetic below. */
-    total_seconds = duration_to_seconds(dur);
     if (icaldurationtype_is_bad_duration(dur) ||
-        total_seconds > (unsigned long long)INT_MAX) {
+        duration_to_seconds(dur) > INT_MAX) {
         icalerror_set_errno(ICAL_MALFORMEDDATA_ERROR);
         return icaldurationtype_bad_duration();
     }
