@@ -578,7 +578,7 @@ output_zone(const char *directory,
     fprintf(fp, "END:VCALENDAR\r\n");
 
     fclose(fp);
-    if (VzicDumpChanges) {
+    if (changes_fp) {
         fclose(changes_fp);
     }
 
