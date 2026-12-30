@@ -2563,7 +2563,39 @@ static void test_duration(void)
 
         snprintf(msg, sizeof(msg), "%s is malformed", tests[i]);
         ok(msg, icalerrno == ICAL_MALFORMEDDATA_ERROR);
+
+        // Extending or normalizing an overflow duration must also fail
+        // instead of overflowing an int time field or wrapping unsigned
+        // arithmetic. All buffers here are static or zero-initialised
+        // by the library constructors.
+        icalerror_set_errno(ICAL_NO_ERROR);
+        snprintf(msg, sizeof(msg), "%s extend is null time", tests[i]);
+        ok(msg, icaltime_is_null_time(icalduration_extend(
+                    icaltime_from_string("20260101T120000"), d)));
+        snprintf(msg, sizeof(msg), "%s extend is malformed", tests[i]);
+        ok(msg, icalerrno == ICAL_MALFORMEDDATA_ERROR);
+
+        icalerror_set_errno(ICAL_NO_ERROR);
+        snprintf(msg, sizeof(msg), "%s normalize is bad duration", tests[i]);
+        ok(msg, icaldurationtype_is_bad_duration(icaldurationtype_normalize(d)));
+        snprintf(msg, sizeof(msg), "%s normalize is malformed", tests[i]);
+        ok(msg, icalerrno == ICAL_MALFORMEDDATA_ERROR);
     }
+
+    // Valid durations still extend normally.
+    {
+        struct icaltimetype extended = icalduration_extend(
+            icaltime_from_string("20260101T120000"),
+            icaldurationtype_from_string("P1D"));
+        ok("P1D extend is not null time", !icaltime_is_null_time(extended));
+        int_is("P1D extend day", extended.day, 2);
+        int_is("P1D extend hour", extended.hour, 12);
+    }
+
+    // INT_MIN must not overflow when negated in from_seconds.
+    d = icaldurationtype_from_seconds(-2147483647 - 1);
+    ok("from_seconds INT_MIN is negative", d.is_neg == 1);
+    ok("from_seconds INT_MIN magnitude", d.seconds == 2147483648U);
 
     // illegal durations
     // all of these tests should return 0 and set icalerrno to ICAL_MALFORMEDDATA_ERROR.

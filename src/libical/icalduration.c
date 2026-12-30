@@ -35,7 +35,9 @@ struct icaldurationtype icaldurationtype_from_seconds(int seconds)
 
     if (seconds < 0) {
         dur.is_neg = 1;
-        seconds = -seconds;
+        /* Avoid overflowing on INT_MIN; the magnitude fits in unsigned. */
+        dur.seconds = (unsigned int)(-(seconds + 1)) + 1;
+        return dur;
     }
     dur.seconds = (unsigned int)seconds;
 
@@ -315,9 +317,30 @@ bool icaldurationtype_is_bad_duration(struct icaldurationtype d)
     return (d.is_neg == -1);
 }
 
+static unsigned long long duration_to_seconds(struct icaldurationtype dur)
+{
+    /* The field values are at most UINT_MAX, so the total always fits in 64 bits. */
+    return (unsigned long long)dur.seconds +
+           60ULL * ((unsigned long long)dur.minutes +
+                    60ULL * ((unsigned long long)dur.hours +
+                             24ULL * ((unsigned long long)dur.days +
+                                      7ULL * (unsigned long long)dur.weeks)));
+}
+
 struct icaltimetype icalduration_extend(struct icaltimetype t, struct icaldurationtype d)
 {
     struct icaltimetype t_days;
+
+    /* Overflow durations are errors, as in the as_seconds converters.
+       Reject them here too, before adding a field to an int time field
+       can overflow. */
+    if (icaldurationtype_is_bad_duration(d) ||
+        duration_to_seconds(d) > INT_MAX ||
+        (!d.is_neg && t.second > INT_MAX - (int)d.seconds) ||
+        (d.is_neg == 1 && t.second < INT_MIN + (int)d.seconds)) {
+        icalerror_set_errno(ICAL_MALFORMEDDATA_ERROR);
+        return icaltime_null_time();
+    }
     if (t.is_date &&
         (d.seconds != 0 ||
          d.minutes != 0 ||
@@ -391,6 +414,15 @@ struct icaldurationtype icalduration_from_times(struct icaltimetype t1, struct i
 struct icaldurationtype icaldurationtype_normalize(struct icaldurationtype dur)
 {
     struct icaldurationtype newdur = icaldurationtype_null_duration();
+
+    /* Reject overflow durations instead of wrapping the unsigned
+       arithmetic below. */
+    if (icaldurationtype_is_bad_duration(dur) ||
+        duration_to_seconds(dur) > INT_MAX) {
+        icalerror_set_errno(ICAL_MALFORMEDDATA_ERROR);
+        return icaldurationtype_bad_duration();
+    }
+
     newdur.is_neg = dur.is_neg;
 
     // Normalize nominal duration.
