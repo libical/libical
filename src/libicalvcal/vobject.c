@@ -1198,7 +1198,14 @@ static void writeAttrValue(OFile *fp, VObject *o)
     }
     if (VALUE_TYPE(o)) {
         appendcOFile(fp, '=');
-        writeValue(fp, o, 0, 0);
+        if (VALUE_TYPE(o) == VCVT_STRINGZ && strpbrk(STRINGZ_VALUE_OF(o), ";:= \t")) {
+            /* the parser reads such a value only in double quotes */
+            appendcOFile(fp, '"');
+            writeValue(fp, o, 0, 0);
+            appendcOFile(fp, '"');
+        } else {
+            writeValue(fp, o, 0, 0);
+        }
     }
 }
 

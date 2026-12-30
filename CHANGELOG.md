@@ -55,6 +55,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - Fix a NULL pointer dereference in `icalgauge_new_from_sql()` when the WHERE keyword is not
     followed by a condition (e.g. `SELECT * FROM VEVENT WHERE`).
 
+- libicalvcal:
+  - Fix memory leaks in `Parse_MIME()` when the input has syntax errors.
+  - `Parse_MIME()` accepts parameter values that start with a digit, such as `PREF=1`, and
+    parameter values in double quotes, such as `SORT-AS="Harten,Rene"` (RFC 6350).
+    A parameter value with `;`, `:`, `=` or whitespace in it is written out in double quotes.
+
 - Buildsystem changes:
   - Fix: targets always being executed, regardless of file modifications.
     This was a regression introduced in v4.0.9 to fix the -Wauthor warnings.
