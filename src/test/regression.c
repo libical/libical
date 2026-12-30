@@ -6751,6 +6751,58 @@ static void test_tzid_path_traversal(void)
     icalerror_set_errors_are_fatal(estate);
 }
 
+/* Compare the yearly changes of a TZif file with the days they really fall on */
+static void test_tzif_yearly_changes(void)
+{
+    static const struct {
+        const char *location;
+        const char *change; /* first moment (UTC) with the new offset */
+        int before;
+        int after;
+    } changes[] = {
+        /* Third Sunday of February in 2013, 2014 and from 2016, but the fourth in 2015 */
+        {"tzif-sao-paulo", "20130217T020000Z", -7200, -10800},
+        {"tzif-sao-paulo", "20131020T030000Z", -10800, -7200},
+        {"tzif-sao-paulo", "20140216T020000Z", -7200, -10800},
+        {"tzif-sao-paulo", "20141019T030000Z", -10800, -7200},
+        {"tzif-sao-paulo", "20150222T020000Z", -7200, -10800},
+        {"tzif-sao-paulo", "20151018T030000Z", -10800, -7200},
+        {"tzif-sao-paulo", "20160221T020000Z", -7200, -10800},
+        /* The last Friday of March until 2014, then Saturday, March 28 */
+        {"tzif-gaza", "20120329T220000Z", 7200, 10800},
+        {"tzif-gaza", "20120920T220000Z", 10800, 7200},
+        {"tzif-gaza", "20130328T220000Z", 7200, 10800},
+        {"tzif-gaza", "20130926T210000Z", 10800, 7200},
+        {"tzif-gaza", "20140327T220000Z", 7200, 10800},
+        {"tzif-gaza", "20141023T210000Z", 10800, 7200},
+        {"tzif-gaza", "20150327T220000Z", 7200, 10800},
+    };
+    const bool builtin = icaltimezone_get_builtin_tzdata();
+    const bool estate = icalerror_get_errors_are_fatal();
+
+    icaltimezone_set_builtin_tzdata(false);
+    icaltimezone_free_builtin_timezones();
+    icaltimezone_set_system_zone_directory(TEST_DATADIR);
+    icalerror_set_errors_are_fatal(false); /* there is no zone.tab */
+
+    for (size_t i = 0; i < sizeof(changes) / sizeof(changes[0]); i++) {
+        icaltimezone *zone = icaltimezone_get_builtin_timezone(changes[i].location);
+        ok(changes[i].location, (zone != NULL));
+        if (zone) {
+            struct icaltimetype tt = icaltime_from_string(changes[i].change);
+
+            int_is(changes[i].change, icaltimezone_get_utc_offset_of_utc_time(zone, &tt, NULL), changes[i].after);
+            icaltime_adjust(&tt, 0, 0, 0, -1);
+            int_is("one second before", icaltimezone_get_utc_offset_of_utc_time(zone, &tt, NULL), changes[i].before);
+        }
+    }
+
+    icaltimezone_free_builtin_timezones();
+    icaltimezone_set_system_zone_directory(NULL);
+    icaltimezone_set_builtin_tzdata(builtin);
+    icalerror_set_errors_are_fatal(estate);
+}
+
 static void test_tzid_with_utc_time(void)
 {
     const char *strcomp =
@@ -10310,6 +10362,7 @@ int main(int argc, const char *argv[])
     test_run("Test setting/unsetting zoneinfo dir", test_zoneinfo_stuff, do_test, do_header);
     test_run("Test system Etc zones", test_system_etc_zones, do_test, do_header);
     test_run("Test TZID path traversal is rejected", test_tzid_path_traversal, do_test, do_header);
+    test_run("Test yearly changes of a TZif file", test_tzif_yearly_changes, do_test, do_header);
     test_run("Test TZID with UTC time", test_tzid_with_utc_time, do_test, do_header);
     test_run("Test RECURRENCE-ID TZID", test_recur_tzid, do_test, do_header);
     test_run("Test kind_to_string", test_kind_to_string, do_test, do_header);
