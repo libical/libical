@@ -48,6 +48,7 @@
 
 #include "icaltime.h"
 #include "icaldate_p.h"
+#include "icaldigits_p.h"
 #include "icalerror_p.h"
 #include "icalerror.h"
 #include "icalmemory.h"
@@ -379,11 +380,14 @@ struct icaltimetype icaltime_normalize(const struct icaltimetype tt)
 struct icaltimetype icaltime_from_string(const char *str)
 {
     struct icaltimetype tt = icaltime_null_time();
+    const char *pos;
     size_t size;
+    bool has_separators;
 
     icalerror_check_arg_re(str != 0, "str", icaltime_null_time());
 
     size = strlen(str);
+    has_separators = (size == 10) || (size == 19) || (size == 20);
 
     if ((size == 15) || (size == 19)) { /* floating time with/without separators */
         tt.is_date = 0;
@@ -400,53 +404,33 @@ struct icaltimetype icaltime_from_string(const char *str)
         goto FAIL;
     }
 
-    // NOLINTBEGIN(bugprone-unchecked-string-to-number-conversion)
-    if (tt.is_date == 1) {
-        if (size == 10) {
-            char dsep1, dsep2;
-
-            if (sscanf(str, "%04d%c%02d%c%02d",
-                       &tt.year, &dsep1, &tt.month, &dsep2, &tt.day) < 5) {
-                goto FAIL;
-            }
-
-            if ((dsep1 != '-') || (dsep2 != '-')) {
-                goto FAIL;
-            }
-        } else if (sscanf(str, "%04d%02d%02d", &tt.year, &tt.month, &tt.day) < 3) {
-            goto FAIL;
-        }
-    } else {
-        if (size > 16) {
-            char dsep1, dsep2, tsep, tsep1, tsep2;
-
-            if (sscanf(str, "%04d%c%02d%c%02d%c%02d%c%02d%c%02d",
-                       &tt.year, &dsep1, &tt.month, &dsep2, &tt.day, &tsep,
-                       &tt.hour, &tsep1, &tt.minute, &tsep2, &tt.second) < 11) {
-                goto FAIL;
-            }
-
-            if ((tsep != 'T') ||
-                (dsep1 != '-') || (dsep2 != '-') ||
-                (tsep1 != ':') || (tsep2 != ':')) {
-                goto FAIL;
-            }
-
-        } else {
-            char tsep;
-
-            if (sscanf(str, "%04d%02d%02d%c%02d%02d%02d",
-                       &tt.year, &tt.month, &tt.day, &tsep,
-                       &tt.hour, &tt.minute, &tt.second) < 7) {
-                goto FAIL;
-            }
-
-            if (tsep != 'T') {
-                goto FAIL;
-            }
-        }
+    pos = icaldigits_read(str, 4, &tt.year);
+    if (has_separators) {
+        pos = icaldigits_skip(pos, '-');
     }
-    // NOLINTEND(bugprone-unchecked-string-to-number-conversion)
+    pos = icaldigits_read(pos, 2, &tt.month);
+    if (has_separators) {
+        pos = icaldigits_skip(pos, '-');
+    }
+    pos = icaldigits_read(pos, 2, &tt.day);
+
+    if (!tt.is_date) {
+        pos = icaldigits_skip(pos, 'T');
+        pos = icaldigits_read(pos, 2, &tt.hour);
+        if (has_separators) {
+            pos = icaldigits_skip(pos, ':');
+        }
+        pos = icaldigits_read(pos, 2, &tt.minute);
+        if (has_separators) {
+            pos = icaldigits_skip(pos, ':');
+        }
+        pos = icaldigits_read(pos, 2, &tt.second);
+    }
+
+    /* The size was checked above, so nothing but the 'Z' can follow the last field */
+    if (!pos) {
+        goto FAIL;
+    }
 
     return tt;
 

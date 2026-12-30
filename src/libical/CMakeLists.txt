@@ -262,6 +262,7 @@ set(
   icallangbind_p.c
   icaldate_p.c
   icaldate_p.h
+  icaldigits_p.h
   byref.c
 )
 if(LIBICAL_DEVMODE_MEMORY_CONSISTENCY)

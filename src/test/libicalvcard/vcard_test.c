@@ -645,6 +645,52 @@ static void test_integer_value_range(void)
     assert(vcardvalue_new_from_string(VCARD_INTEGER_VALUE, "99999999999999999999") == NULL);
 }
 
+static void test_time_from_string(void)
+{
+    /* The fields of a date or time are two or four digits, without a sign */
+    static const char *const malformed[] = {
+        "2026-01--5",
+        "2026-01-+5",
+        "2026-01-5",
+        "2026-01- 5",
+        "2026-0105",
+        "20260105T10:-5:-5",
+        "20260105T10:+5:05",
+        "20260105T10:05:5",
+        "20260105T10:05:05.",
+        "20260105T10:05:05.-5",
+    };
+    static const struct {
+        const char *str;
+        const char *want;
+    } valid[] = {
+        {"20260105", "20260105"},
+        {"2026-01-05", "20260105"},
+        {"2026-01", "2026-01"},
+        {"2026", "2026"},
+        {"--0105", "--0105"},
+        {"--01", "--01"},
+        {"---05", "---05"},
+        {"20260105T10", "20260105T10"},
+        {"20260105T1006", "20260105T100600"},
+        {"2026-01-05T10:06:07.123456789012Z", "20260105T100607Z"},
+        {"20260105T100607-0130", "20260105T100607-0130"},
+        {"T-0607", "T-0607"},
+        {"T--07", "T--07"},
+    };
+
+    for (size_t i = 0; i < sizeof(malformed) / sizeof(malformed[0]); i++) {
+        const vcardtimetype t = vcardtime_from_string(malformed[i], 0);
+
+        assert(vcardtime_is_null_datetime(t));
+    }
+    for (size_t i = 0; i < sizeof(valid) / sizeof(valid[0]); i++) {
+        const vcardtimetype t = vcardtime_from_string(valid[i].str, 0);
+
+        assert_str_equals(valid[i].want, vcardtime_as_vcard_string(t, VCARDTIME_AS_V4));
+    }
+}
+
 static void test_non_ascii_ctype(void)
 {
     /* Bytes >= 0x80 must not reach the ctype functions as negative values */
@@ -827,6 +873,7 @@ int main(int argc, const char **argv)
     test_clone_textlist();
     test_independent_text_list_limit();
     test_integer_value_range();
+    test_time_from_string();
     test_non_ascii_ctype();
     test_unrepresentable_param_value();
     test_count_properties_altid_scope();
