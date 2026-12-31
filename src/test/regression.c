@@ -6765,7 +6765,10 @@ static size_t write_tzif_hdr_test(unsigned char *buf, char ver,
                                   unsigned int types, unsigned int chars)
 {
     memset(buf, 0, 44);
-    memcpy(buf, "TZif", 4);
+    buf[0] = 'T';
+    buf[1] = 'Z';
+    buf[2] = 'i';
+    buf[3] = 'f';
     buf[4] = (unsigned char)ver;
     write_be32_tzif_test(buf + 20, isgmt);
     write_be32_tzif_test(buf + 24, isstd);
@@ -6818,7 +6821,10 @@ static void test_tzif_oob_trans_idx(void)
     buf[n++] = 10;
     memset(buf + n, 0, 6);
     n += 6;
-    memcpy(buf + n, "UTC\0", 4);
+    buf[n] = 'U';
+    buf[n + 1] = 'T';
+    buf[n + 2] = 'C';
+    buf[n + 3] = '\0';
     n += 4;
 
     ok("out-of-bounds TZif transition type index is rejected",
