@@ -578,6 +578,9 @@ output_zone(const char *directory,
     fprintf(fp, "END:VCALENDAR\r\n");
 
     fclose(fp);
+    if (changes_fp) {
+        fclose(changes_fp);
+    }
 
     g_free(zone_directory);
     g_free(zone_subdirectory);
