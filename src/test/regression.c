@@ -6756,7 +6756,7 @@ static void test_tzif_zero_transitions_with_dst_footer(void)
     const bool estate = icalerror_get_errors_are_fatal();
     const bool builtin = icaltimezone_get_builtin_tzdata();
     icaltimezone *zone;
-    icalcomponent *comp;
+    const icalcomponent *comp;
 
     icalerror_set_errors_are_fatal(false);
 
