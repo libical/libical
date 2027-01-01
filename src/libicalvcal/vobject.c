@@ -1120,8 +1120,9 @@ static void writeQPString(OFile *fp, const char *s)
             appendsOFile(fp, "=\n");
         }
 
-        /* escape any non ASCII characters and '=' as per rfc1521 */
-        if (*p <= 0x1f || *p >= 0x7f || *p == '=') {
+        /* escape any non ASCII characters and '=' as per rfc1521, and ';'
+           so that it is not read back as a field or value separator */
+        if (*p <= 0x1f || *p >= 0x7f || *p == '=' || *p == ';') {
             snprintf(buf, sizeof(buf), "=%02X", (unsigned char)*p);
             appendsOFile(fp, buf);
             count += 3;
@@ -1133,9 +1134,23 @@ static void writeQPString(OFile *fp, const char *s)
     }
 }
 
+/* Write a field of a compound value (such as N or ADR), escaping a ';'
+   that is part of the field with a backslash (vCard 2.1 section 2.1.3) */
+static void writeFieldString(OFile *fp, const char *s)
+{
+    if (s) {
+        for (; *s; s++) {
+            if (*s == ';') {
+                appendcOFile(fp, '\\');
+            }
+            appendcOFile(fp, *s);
+        }
+    }
+}
+
 static void writeVObject_(OFile *fp, VObject *o);
 
-static void writeValue(OFile *fp, VObject *o, unsigned long size, int quote)
+static void writeValue(OFile *fp, VObject *o, unsigned long size, int quote, int field)
 {
     if (o == 0) {
         return;
@@ -1145,6 +1160,8 @@ static void writeValue(OFile *fp, VObject *o, unsigned long size, int quote)
         const char *s = fakeCString(USTRINGZ_VALUE_OF(o));
         if (quote) {
             writeQPString(fp, s);
+        } else if (field) {
+            writeFieldString(fp, s);
         } else {
             writeString(fp, s);
         }
@@ -1154,6 +1171,8 @@ static void writeValue(OFile *fp, VObject *o, unsigned long size, int quote)
     case VCVT_STRINGZ: {
         if (quote) {
             writeQPString(fp, STRINGZ_VALUE_OF(o));
+        } else if (field) {
+            writeFieldString(fp, STRINGZ_VALUE_OF(o));
         } else {
             writeString(fp, STRINGZ_VALUE_OF(o));
         }
@@ -1201,10 +1220,10 @@ static void writeAttrValue(OFile *fp, VObject *o)
         if (VALUE_TYPE(o) == VCVT_STRINGZ && strpbrk(STRINGZ_VALUE_OF(o), ";:= \t")) {
             /* the parser reads such a value only in double quotes */
             appendcOFile(fp, '"');
-            writeValue(fp, o, 0, 0);
+            writeValue(fp, o, 0, 0, 0);
             appendcOFile(fp, '"');
         } else {
-            writeValue(fp, o, 0, 0);
+            writeValue(fp, o, 0, 0, 0);
         }
     }
 }
@@ -1249,10 +1268,46 @@ static int inList(const char **list, const char *s)
     return 0;
 }
 
+static int isQPEncoding(VObject *attr)
+{
+    const char *s = NAME_OF(attr);
+    if (strcasecmp(VCQPProp, s) == 0 || strcasecmp(VCQuotedPrintableProp, s) == 0) {
+        return 1;
+    }
+    if (strcasecmp(VCEncodingProp, s) == 0 && VALUE_TYPE(attr) == VCVT_STRINGZ &&
+        STRINGZ_VALUE_OF(attr)) {
+        s = STRINGZ_VALUE_OF(attr);
+        return (strcasecmp(VCQPProp, s) == 0 || strcasecmp(VCQuotedPrintableProp, s) == 0);
+    }
+    return 0;
+}
+
+/* A string value with a line break can only be written in QUOTED-PRINTABLE */
+static int hasLineBreak(VObject *o)
+{
+    if (o == 0) {
+        return 0;
+    }
+    if (VALUE_TYPE(o) == VCVT_STRINGZ && STRINGZ_VALUE_OF(o)) {
+        return strpbrk(STRINGZ_VALUE_OF(o), "\r\n") != NULL;
+    }
+    if (VALUE_TYPE(o) == VCVT_USTRINGZ && USTRINGZ_VALUE_OF(o)) {
+        const wchar_t *u = USTRINGZ_VALUE_OF(o);
+        for (; *u; u++) {
+            if (*u == (wchar_t)'\n' || *u == (wchar_t)'\r' ||
+                *u == (wchar_t)0x2028 || *u == (wchar_t)0x2029) {
+                return 1;
+            }
+        }
+    }
+    return 0;
+}
+
 static void writeProp(OFile *fp, VObject *o)
 {
     int isQuoted = 0;
     if (NAME_OF(o)) {
+        int addQuoted = 0;
         const struct PreDefProp *pi;
         VObjectIterator t;
         const char **fields_ = 0;
@@ -1271,15 +1326,35 @@ static void writeProp(OFile *fp, VObject *o)
         }
         initPropIterator(&t, o);
         while (moreIteration(&t)) {
+            VObject *eachProp = nextVObject(&t);
+            if (isQPEncoding(eachProp)) {
+                isQuoted = 1;
+            } else if (inList(fields_, NAME_OF(eachProp)) && hasLineBreak(eachProp)) {
+                addQuoted = 1;
+            }
+        }
+        if (!isQuoted && (addQuoted || hasLineBreak(o))) {
+            /* a raw line break would end the property: switch to
+               QUOTED-PRINTABLE, which replaces any other ENCODING */
+            addQuoted = 1;
+            isQuoted = 1;
+        } else {
+            addQuoted = 0;
+        }
+        initPropIterator(&t, o);
+        while (moreIteration(&t)) {
             const char *s;
             VObject *eachProp = nextVObject(&t);
             s = NAME_OF(eachProp);
+            if (addQuoted && strcasecmp(VCEncodingProp, s) == 0) {
+                continue;
+            }
             if (strcasecmp(VCGroupingProp, s) && !inList(fields_, s)) {
                 writeAttrValue(fp, eachProp);
             }
-            if (strcasecmp(VCQPProp, s) == 0 || strcasecmp(VCQuotedPrintableProp, s) == 0) {
-                isQuoted = 1;
-            }
+        }
+        if (addQuoted) {
+            appendsOFile(fp, ";" VCEncodingProp "=" VCQuotedPrintableProp);
         }
         if (fields_) {
             int i = 0, n = 0;
@@ -1296,7 +1371,7 @@ static void writeProp(OFile *fp, VObject *o)
             }
             fields = fields_;
             for (i = 0; i < n; i++) {
-                writeValue(fp, isAPropertyOf(o, *fields), 0, isQuoted);
+                writeValue(fp, isAPropertyOf(o, *fields), 0, isQuoted, 1);
                 fields++;
                 if (i < (n - 1)) {
                     appendcOFile(fp, ';');
@@ -1312,7 +1387,7 @@ static void writeProp(OFile *fp, VObject *o)
             size = LONG_VALUE_OF(p);
         }
         appendcOFile(fp, ':');
-        writeValue(fp, o, size, isQuoted);
+        writeValue(fp, o, size, isQuoted, 0);
     }
 
     appendcOFile(fp, '\n');

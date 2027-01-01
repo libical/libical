@@ -69,6 +69,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - `Parse_MIME()` accepts parameter values that start with a digit, such as `PREF=1`, and
     parameter values in double quotes, such as `SORT-AS="Harten,Rene"` (RFC 6350).
     A parameter value with `;`, `:`, `=` or whitespace in it is written out in double quotes.
+  - `writeVObject()` and `writeMemVObject()` write a value with a line break in QUOTED-PRINTABLE
+    and escape a `;` in a field of a compound value such as `N` or `ADR` as `\;`, which
+    `Parse_MIME()` now reads back as `;`. A value read with `ENCODING=QUOTED-PRINTABLE` is
+    written out encoded again.
 
 - Buildsystem changes:
   - Fix: targets always being executed, regardless of file modifications.
