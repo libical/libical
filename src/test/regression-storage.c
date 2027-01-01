@@ -119,8 +119,6 @@ void test_fileset_extended(void)
     icalsetiter iter;
 
     start = icaltime_from_timet_with_zone(time(0), false, NULL);
-    end = start;
-    end.hour++;
 
     cout = icalfileset_new(OUTPUT_FILE);
     ok("Opening output file", (cout != 0));
@@ -143,7 +141,8 @@ void test_fileset_extended(void)
         assert(cout != 0);
 
         start.month = month;
-        end.month = month;
+        end = start;
+        icaltime_adjust(&end, 0, 1, 0, 0);
 
         icalcomponent *clone = icalcomponent_clone(c);
         ok("Making clone of output file", (clone != 0));
@@ -457,7 +456,7 @@ void test_dirset_extended(void)
         /*rtime.start.month = i%12; */
         rtime.start.month = i;
         rtime.end = rtime.start;
-        rtime.end.hour++;
+        icaltime_adjust(&rtime.end, 0, 1, 0, 0);
 
         for (itr = icalfileset_get_first_component(cluster);
              itr != 0; itr = icalfileset_get_next_component(cluster)) {
