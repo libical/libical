@@ -70,7 +70,8 @@ struct icalperiodtype icalperiodtype_from_string(const char *str)
     if (icaltime_is_null_time(p.end)) {
         p.duration = icaldurationtype_from_string(end);
 
-        if (icaldurationtype_is_null_duration(p.duration)) {
+        if (icaldurationtype_is_null_duration(p.duration) ||
+            icaldurationtype_is_bad_duration(p.duration)) {
             goto error;
         }
     }
