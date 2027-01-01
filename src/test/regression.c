@@ -2602,7 +2602,11 @@ static void test_duration(void)
     static const char *tests2[] = {
         "PT214748ab3647H",
         "PT21474836470000000000M",
-        "PT-99999999999999999999H"};
+        "PT-99999999999999999999H",
+        "-PT15",
+        "PT1H30",
+        "P1DT0",
+        "P15"};
     for (size_t i = 0; i < sizeof(tests2) / sizeof(tests2[0]); i++) {
         icalerror_set_errno(ICAL_NO_ERROR);
         d = icaldurationtype_from_string(tests2[i]);

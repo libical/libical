@@ -52,6 +52,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
     first is the earlier one. 20261216 minus 20261218 was `P49708D` instead of `-P2D`.
   - `icalperiodtype_from_string()` rejects a period whose end is neither a valid time nor a valid
     duration. `FREEBUSY:19970308T160000Z/garbage` was read as `19970308T160000Z/PT0S`.
+  - `icaldurationtype_from_string()` rejects a duration whose last number has no unit.
+    `TRIGGER:-PT15` was read as `PT0S` and `DURATION:PT1H30` as `PT1H`.
   - `icalcomponent_set_due()` uses the new due time when the component has a DURATION instead of
     a DUE. It recalculated the DURATION from the old due time, so the due time never changed.
   - Size TZif transition tables for the dummy entry used when a file has no
