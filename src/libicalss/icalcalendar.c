@@ -23,6 +23,7 @@
 #include "icaldirset.h"
 #include "icalerror_p.h"
 #include "icalfileset.h"
+#include "icalpath_p.h"
 
 #include <errno.h>
 #include <stdlib.h>
@@ -62,11 +63,10 @@ static icalerrorenum icalcalendar_create(const struct icalcalendar_impl *impl)
 
     icalerror_check_arg_re((impl != 0), "impl", ICAL_BADARG_ERROR);
 
-    path[0] = '\0';
-    strncpy(path, impl->dir, MAXPATHLEN - 1);
-    strncat(path, "/", MAXPATHLEN - strlen(path) - 1);
-    strncat(path, BOOKED_DIR, MAXPATHLEN - strlen(path) - 1);
-    path[MAXPATHLEN - 1] = '\0';
+    if (!icalpath_format(path, sizeof(path), "%s/%s", impl->dir, BOOKED_DIR)) {
+        icalerror_set_errno(ICAL_FILE_ERROR);
+        return ICAL_FILE_ERROR;
+    }
 
     /* coverity[fs_check_call] */
     r = stat(path, &sbuf);
@@ -169,11 +169,10 @@ icalset *icalcalendar_get_booked(icalcalendar *calendar)
 
     icalerror_check_arg_rz((calendar != 0), "calendar");
 
-    dir[0] = '\0';
-    strncpy(dir, calendar->dir, MAXPATHLEN - 1);
-    strncat(dir, "/", MAXPATHLEN - strlen(dir) - 1);
-    strncat(dir, BOOKED_DIR, MAXPATHLEN - strlen(dir) - 1);
-    dir[MAXPATHLEN - 1] = '\0';
+    if (!icalpath_format(dir, sizeof(dir), "%s/%s", calendar->dir, BOOKED_DIR)) {
+        icalerror_set_errno(ICAL_FILE_ERROR);
+        return 0;
+    }
 
     if (calendar->booked == 0) {
         icalerror_clear_errno();
@@ -190,11 +189,10 @@ icalset *icalcalendar_get_incoming(icalcalendar *calendar)
 
     icalerror_check_arg_rz((calendar != 0), "calendar");
 
-    path[0] = '\0';
-    strncpy(path, calendar->dir, MAXPATHLEN - 1);
-    strncat(path, "/", MAXPATHLEN - strlen(path) - 1);
-    strncat(path, INCOMING_FILE, MAXPATHLEN - strlen(path) - 1);
-    path[MAXPATHLEN - 1] = '\0';
+    if (!icalpath_format(path, sizeof(path), "%s/%s", calendar->dir, INCOMING_FILE)) {
+        icalerror_set_errno(ICAL_FILE_ERROR);
+        return 0;
+    }
 
     if (calendar->properties == 0) {
         calendar->properties = icalfileset_new(path);
@@ -209,11 +207,10 @@ icalset *icalcalendar_get_properties(icalcalendar *calendar)
 
     icalerror_check_arg_rz((calendar != 0), "calendar");
 
-    path[0] = '\0';
-    strncpy(path, calendar->dir, MAXPATHLEN - 1);
-    strncat(path, "/", MAXPATHLEN - strlen(path) - 1);
-    strncat(path, PROP_FILE, MAXPATHLEN - strlen(path) - 1);
-    path[MAXPATHLEN - 1] = '\0';
+    if (!icalpath_format(path, sizeof(path), "%s/%s", calendar->dir, PROP_FILE)) {
+        icalerror_set_errno(ICAL_FILE_ERROR);
+        return 0;
+    }
 
     if (calendar->properties == 0) {
         calendar->properties = icalfileset_new(path);
@@ -228,11 +225,10 @@ icalset *icalcalendar_get_freebusy(icalcalendar *calendar)
 
     icalerror_check_arg_rz((calendar != 0), "calendar");
 
-    path[0] = '\0';
-    strncpy(path, calendar->dir, MAXPATHLEN - 1);
-    strncat(path, "/", MAXPATHLEN - strlen(path) - 1);
-    strncat(path, FBLIST_FILE, MAXPATHLEN - strlen(path) - 1);
-    path[MAXPATHLEN - 1] = '\0';
+    if (!icalpath_format(path, sizeof(path), "%s/%s", calendar->dir, FBLIST_FILE)) {
+        icalerror_set_errno(ICAL_FILE_ERROR);
+        return 0;
+    }
 
     if (calendar->freebusy == 0) {
         calendar->freebusy = icalfileset_new(path);

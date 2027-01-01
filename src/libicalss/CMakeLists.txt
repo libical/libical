@@ -66,6 +66,7 @@ set(
   icalspanlist.h
   icalmessage.c
   icalmessage.h
+  icalpath_p.h
   ${icalss_LIB_DEVSRCS}
 )
 if(BDB_FOUND)

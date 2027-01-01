@@ -24,6 +24,7 @@
 #include "icaldirsetimpl.h"
 #include "icalerror_p.h"
 #include "icalfileset.h"
+#include "icalpath_p.h"
 #include "icalpvl_p.h"
 
 #include <stdio.h>
@@ -118,7 +119,10 @@ static icalerrorenum icaldirset_read_directory(icaldirset *dset)
     char pattern[MAXPATHLEN];
 
     /* Find the first file in the store directory */
-    snprintf(pattern, sizeof(pattern), "%s/*", dset->dir);
+    if (!icalpath_format(pattern, sizeof(pattern), "%s/*", dset->dir)) {
+        icalerror_set_errno(ICAL_FILE_ERROR);
+        return ICAL_FILE_ERROR;
+    }
     if ((hFile = _findfirst(pattern, &c_file)) == -1L) {
         icalerror_set_errno(ICAL_FILE_ERROR);
         return ICAL_FILE_ERROR;
@@ -258,7 +262,11 @@ static icalerrorenum icaldirset_next_cluster(icaldirset *dset)
         return ICAL_NO_ERROR;
     }
 
-    snprintf(path, sizeof(path), "%s/%s", dset->dir, (char *)icalpvl_data(dset->directory_iterator));
+    if (!icalpath_format(path, sizeof(path), "%s/%s", dset->dir,
+                         (char *)icalpvl_data(dset->directory_iterator))) {
+        icalerror_set_errno(ICAL_FILE_ERROR);
+        return ICAL_FILE_ERROR;
+    }
 
     icalcluster_free(dset->cluster);
     dset->cluster = icalfileset_produce_icalcluster(path);
@@ -268,19 +276,17 @@ static icalerrorenum icaldirset_next_cluster(icaldirset *dset)
 
 static void icaldirset_add_uid(icalcomponent *comp)
 {
-    char uidstring[MAXPATHLEN] = {0};
     icalproperty *uid;
-
-#if defined(HAVE_SYS_UTSNAME_H)
-    struct utsname unamebuf;
-#endif
 
     icalerror_check_arg_rv((comp != 0), "comp");
 
     uid = icalcomponent_get_first_property(comp, ICAL_UID_PROPERTY);
 
     if (uid == 0) {
+        char uidstring[MAXPATHLEN] = {0};
 #if defined(HAVE_SYS_UTSNAME_H)
+        struct utsname unamebuf;
+
         uname(&unamebuf);
         snprintf(uidstring, sizeof(uidstring), "%d-%s", (int)getpid(), unamebuf.nodename);
 #else
@@ -289,8 +295,6 @@ static void icaldirset_add_uid(icalcomponent *comp)
 #endif
         uid = icalproperty_new_uid(uidstring);
         icalcomponent_add_property(comp, uid);
-    } else {
-        strncpy(uidstring, icalproperty_get_uid(uid), MAXPATHLEN - 1);
     }
 }
 
@@ -343,7 +347,11 @@ icalerrorenum icaldirset_add_component(icalset *set, icalcomponent *comp)
     v = icalproperty_get_value(dt);
     tm = icalvalue_get_datetime(v);
 
-    snprintf(clustername, MAXPATHLEN, "%s/%04d%02d", dset->dir, tm.year, tm.month);
+    if (!icalpath_format(clustername, sizeof(clustername), "%s/%04d%02d", dset->dir,
+                         tm.year, tm.month)) {
+        icalerror_set_errno(ICAL_FILE_ERROR);
+        return ICAL_FILE_ERROR;
+    }
 
     /* Load the cluster and insert the object */
     if (dset->cluster != 0 && strcmp(clustername, icalcluster_key(dset->cluster)) != 0) {
@@ -557,7 +565,11 @@ icalcomponent *icaldirset_get_first_component(icalset *set)
         return 0;
     }
 
-    snprintf(path, MAXPATHLEN, "%s/%s", dset->dir, (char *)icalpvl_data(dset->directory_iterator));
+    if (!icalpath_format(path, sizeof(path), "%s/%s", dset->dir,
+                         (char *)icalpvl_data(dset->directory_iterator))) {
+        icalerror_set_errno(ICAL_FILE_ERROR);
+        return 0;
+    }
 
     /* If the next cluster we need is different than the current cluster,
        delete the current one and get a new one */

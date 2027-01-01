@@ -60,6 +60,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - libicalss:
   - Fix a NULL pointer dereference in `icalgauge_new_from_sql()` when the WHERE keyword is not
     followed by a condition (e.g. `SELECT * FROM VEVENT WHERE`).
+  - File names built from a store path are now checked for length. With `safe_saves` and a path
+    within 4 bytes of `MAXPATHLEN`, `icalfileset_commit()` could write the `.bak` name past the
+    end of a stack buffer, and `icaldirset` and `icalcalendar` used a truncated name when the
+    directory name was nearly that long. These calls now fail with `ICAL_FILE_ERROR`.
 
 - libicalvcal:
   - Fix memory leaks in `Parse_MIME()` when the input has syntax errors.
