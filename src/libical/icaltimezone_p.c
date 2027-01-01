@@ -814,20 +814,22 @@ icalcomponent *icaltimezone_fetch_timezone(const char *location)
                      icaltime.hour == zone->time.hour &&
                      icaltime.minute == zone->time.minute &&
                      icaltime.second == zone->time.second) {
-                if ((zone->recur->by[ICAL_BY_DAY].size >= 1) && (by_day == zone->recur->by[ICAL_BY_DAY].data[0])) {
-                    // Same nth weekday of the month - continue
-                } else if ((zone->recur->by[ICAL_BY_DAY].size >= 1) &&
-                           (dow == icalrecurrencetype_day_day_of_week(zone->recur->by[ICAL_BY_DAY].data[0]))) {
+                if ((zone->recur->by[ICAL_BY_DAY].size >= 1) &&
+                    (dow == icalrecurrencetype_day_day_of_week(zone->recur->by[ICAL_BY_DAY].data[0]))) {
                     // Same weekday in the month
-                    if (((zone->recur->by[ICAL_BY_MONTH_DAY].size >= 1) &&
-                         (icaltime.day >= zone->recur->by[ICAL_BY_MONTH_DAY].data[0] + 7)) ||
-                        (zone->recur->by[ICAL_BY_MONTH_DAY].size <= zone->num_monthdays - 1) ||
-                        (icaltime.day + 7 <= zone->recur->by[ICAL_BY_MONTH_DAY].data[zone->num_monthdays - 1])) {
+                    const bool same_nth = (by_day == zone->recur->by[ICAL_BY_DAY].data[0]);
+
+                    if (!same_nth &&
+                        (((zone->recur->by[ICAL_BY_MONTH_DAY].size >= 1) &&
+                          (icaltime.day >= zone->recur->by[ICAL_BY_MONTH_DAY].data[0] + 7)) ||
+                         (zone->recur->by[ICAL_BY_MONTH_DAY].size <= zone->num_monthdays - 1) ||
+                         (icaltime.day + 7 <= zone->recur->by[ICAL_BY_MONTH_DAY].data[zone->num_monthdays - 1]))) {
                         // Don't allow two month days with the same weekday -
                         // possible RDATE
                         rdate = terminate = 1;
                     } else {
-                        // Insert day of month into the array
+                        // Insert day of month into the array, also for the same nth weekday:
+                        // a later year may remove the week number and leave only the days
                         int j;
 
                         if (zone->num_monthdays != zone->recur->by[ICAL_BY_MONTH_DAY].size) {
@@ -858,13 +860,15 @@ icalcomponent *icaltimezone_fetch_timezone(const char *location)
                             zone->num_monthdays++;
                         }
 
-                        // Remove week number from BYDAY
-                        // zone->recur->by[ICAL_BY_DAY].size cannot be < 1 here
-                        zone->recur->by[ICAL_BY_DAY].data[0] = nth_weekday(0, dow);
+                        if (!same_nth) {
+                            // Remove week number from BYDAY
+                            // zone->recur->by[ICAL_BY_DAY].size cannot be < 1 here
+                            zone->recur->by[ICAL_BY_DAY].data[0] = nth_weekday(0, dow);
+                        }
                     }
-                } else if ((zone->recur->by[ICAL_BY_MONTH_DAY].size >= 1) &&
+                } else if ((zone->recur->by[ICAL_BY_MONTH_DAY].size == 1) &&
                            (icaltime.day == zone->recur->by[ICAL_BY_MONTH_DAY].data[0])) {
-                    // Same day of the month - remove BYDAY
+                    // Same day of the month in every year - remove BYDAY
                     if (zone->recur->by[ICAL_BY_DAY].data) {
                         // Ignore return since we're simply removing
                         (void)icalrecur_resize_by(&zone->recur->by[ICAL_BY_DAY], 0);

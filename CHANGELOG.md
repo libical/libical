@@ -50,6 +50,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
     or `icaltimezone_get_location()`. Loading no longer frees and replaces the zone's location.
   - `icalduration_from_times()` returns a negative duration when both times are DATEs and the
     first is the earlier one. 20261216 minus 20261218 was `P49708D` instead of `-P2D`.
+  - Fix wrong UTC offsets for months when a system time zone changed on the same weekday, but not
+    always in the same week of the month. The recurrence rule built from the TZif file could leave
+    out a year (e.g. America/Sao_Paulo was one hour wrong from February to October 2014).
   - `icalperiodtype_from_string()` rejects a period whose end is neither a valid time nor a valid
     duration. `FREEBUSY:19970308T160000Z/garbage` was read as `19970308T160000Z/PT0S`.
   - `icalcomponent_set_due()` uses the new due time when the component has a DURATION instead of
