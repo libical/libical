@@ -24,6 +24,7 @@
 #include "icalfilesetimpl.h"
 #include "icalerror_p.h"
 #include "icalparser.h"
+#include "icalpath_p.h"
 #include "icalvalue.h"
 #include "icalmemory.h"
 
@@ -378,9 +379,8 @@ icalerrorenum icalfileset_commit(icalset *set)
     }
 
     if (fset->options.safe_saves == 1) {
-        strncpy(backupFile, fset->path, MAXPATHLEN - 4);
-        strncat(backupFile, ".bak", MAXPATHLEN - 1);
-        if (file_copy(fset->path, backupFile) != 0) {
+        if (!icalpath_format(backupFile, sizeof(backupFile), "%s.bak", fset->path) ||
+            file_copy(fset->path, backupFile) != 0) {
             icalerror_set_errno(ICAL_FILE_ERROR);
             return ICAL_FILE_ERROR;
         }

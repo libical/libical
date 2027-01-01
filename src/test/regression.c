@@ -4796,6 +4796,121 @@ static void test_fileset_safe_save_backup(void)
     unlink(other);
 #endif
 }
+
+#if defined(HAVE_UNLINK) && !defined(_WIN32) //krazy:exclude=cpp
+/* Fills path with "." followed by slashes and name, to make it len bytes long */
+static void make_long_path(char *path, size_t len, const char *name)
+{
+    const size_t pad = len - strlen(name);
+
+    path[0] = '.';
+    memset(path + 1, '/', pad - 1);
+    memcpy(path + pad, name, strlen(name) + 1);
+}
+#endif
+
+static void test_fileset_safe_save_long_path(void)
+{
+#if defined(HAVE_UNLINK) && !defined(_WIN32) //krazy:exclude=cpp
+    const bool estate = icalerror_get_errors_are_fatal();
+    icalfileset_options options = {O_RDWR | O_CREAT, 0600, 1, NULL};
+    char path[MAXPATHLEN];
+    char backup[MAXPATHLEN + 4];
+    struct stat sbuf;
+    icalset *fs;
+
+    icalerror_set_errors_are_fatal(false);
+
+    /* The longest path whose backup name still fits in MAXPATHLEN bytes */
+    make_long_path(path, MAXPATHLEN - 5, "test_fileset_longpath.ics");
+    snprintf(backup, sizeof(backup), "%s.bak", path);
+    unlink(path);
+    unlink(backup);
+
+    fs = icalset_new(ICAL_FILE_SET, path, &options);
+    ok("icalset_new() with a long path", (fs != NULL));
+    assert(fs != 0);
+    (void)icalfileset_add_component(fs, make_component(0));
+    ok("icalfileset_commit() with a long path", (icalfileset_commit(fs) == ICAL_NO_ERROR));
+    ok("stat() the backup", (lstat(backup, &sbuf) == 0));
+    icalset_free(fs);
+    unlink(path);
+    unlink(backup);
+
+    /* One byte more and the backup name does not fit, so the commit must fail */
+    make_long_path(path, MAXPATHLEN - 4, "test_fileset_longpath.ics");
+    unlink(path);
+
+    fs = icalset_new(ICAL_FILE_SET, path, &options);
+    ok("icalset_new() with a longer path", (fs != NULL));
+    assert(fs != 0);
+    (void)icalfileset_add_component(fs, make_component(0));
+    icalerror_clear_errno();
+    ok("icalfileset_commit() fails when the backup name is too long",
+       (icalfileset_commit(fs) == ICAL_FILE_ERROR));
+    ok("icalerrno is set", (icalerrno == ICAL_FILE_ERROR));
+    icalset_free(fs);
+    unlink(path);
+
+    icalerror_clear_errno();
+    icalerror_set_errors_are_fatal(estate);
+#endif
+}
+
+static void test_dirset_long_path(void)
+{
+#if defined(HAVE_UNLINK) && !defined(_WIN32) //krazy:exclude=cpp
+    const bool estate = icalerror_get_errors_are_fatal();
+    char dir[MAXPATHLEN];
+    icalerrorenum error;
+    icalcomponent *c;
+    icalset *s;
+
+    icalerror_set_errors_are_fatal(false);
+
+    /* "<dir>/YYYYMM" needs 7 more bytes, which is one more than there is room for */
+    (void)mkdir("store-long", 0755);
+    memset(dir, '/', sizeof(dir));
+    memcpy(dir, "store-long", strlen("store-long"));
+    dir[MAXPATHLEN - 7] = '\0';
+
+    s = icaldirset_new(dir);
+    ok("opening a dirset with a long directory name", s != NULL);
+    assert(s != 0);
+
+    c = make_component(0);
+    icalerror_clear_errno();
+    error = icaldirset_add_component(s, c);
+    ok("adding a component fails when the cluster name is too long", error == ICAL_FILE_ERROR);
+    ok("icalerrno is set", (icalerrno == ICAL_FILE_ERROR));
+    if (error != ICAL_NO_ERROR) {
+        icalcomponent_free(c);
+    }
+    icalset_free(s);
+
+    /* With one byte less the cluster name fits */
+    dir[MAXPATHLEN - 8] = '\0';
+    s = icaldirset_new(dir);
+    ok("opening a dirset with a shorter directory name", s != NULL);
+    assert(s != 0);
+    icalerror_clear_errno();
+    ok("adding a component works when the cluster name fits",
+       icaldirset_add_component(s, make_component(0)) == ICAL_NO_ERROR);
+    icalset_free(s);
+    (void)rmdir("store-long");
+
+    /* icalcalendar builds its paths from the directory name in the same way */
+    memset(dir, 'a', sizeof(dir) - 1);
+    dir[sizeof(dir) - 1] = '\0';
+    icalerror_clear_errno();
+    ok("icalcalendar_new() fails when the directory name is too long",
+       icalcalendar_new(dir) == NULL);
+    ok("icalerrno is set", (icalerrno == ICAL_FILE_ERROR));
+
+    icalerror_clear_errno();
+    icalerror_set_errors_are_fatal(estate);
+#endif
+}
 #if defined(LIBICAL_BUILD_TESTING_LONGRUNNING)
 static void microsleep(int us)
 { /*us is in microseconds */
@@ -10286,9 +10401,11 @@ int main(int argc, const char *argv[])
     test_run("Test File Set", test_fileset, do_test, do_header);
     test_run("Test File Set (Extended)", test_fileset_extended, do_test, do_header);
     test_run("Test File Set safe save backup", test_fileset_safe_save_backup, do_test, do_header);
+    test_run("Test File Set safe save long path", test_fileset_safe_save_long_path, do_test, do_header);
     test_run("Test Dir Set", test_dirset, do_test, do_header);
     test_run("Test Dir Set (Extended)", test_dirset_extended, do_test, do_header);
     test_run("Test Dir Set fetch by UID", test_dirset_fetch, do_test, do_header);
+    test_run("Test Dir Set long path", test_dirset_long_path, do_test, do_header);
 
 #if defined(LIBICAL_BUILD_TESTING_LONGRUNNING)
     /* test_file_locks is slow but should work ok */
