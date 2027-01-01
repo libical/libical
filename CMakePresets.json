@@ -159,6 +159,21 @@
             }
         },
         {
+            "name": "ci-ubuntu-i686",
+            "inherits": [
+                "ci",
+                "no-glib"
+            ],
+            "description": "CI: 32-bit Linux, cross-compiled with the i686 toolchain file, without ICU",
+            "cacheVariables": {
+                "CMAKE_TOOLCHAIN_FILE": "${sourceDir}/cmake/Toolchain-Linux-GCC-i686.cmake",
+                "CMAKE_C_FLAGS": "",
+                "CMAKE_CXX_FLAGS": "",
+                "CMAKE_DISABLE_FIND_PACKAGE_ICU": "True",
+                "CMAKE_DISABLE_FIND_PACKAGE_BerkeleyDB": "True"
+            }
+        },
+        {
             "name": "ci-macos-sanitizer",
             "inherits": [
                 "ci",
