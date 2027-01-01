@@ -2635,6 +2635,31 @@ static void test_period(void)
     str_is(str, icalvalue_as_ical_string(v), str);
 
     icalvalue_free(v);
+
+    /* the part after the '/' is neither a time nor a duration */
+    const char *const bad_periods[] = {
+        "19971015T050000Z/garbage",
+        "19971015T050000Z/19971015T0600",
+        "19971015T050000Z/PT99999999999H",
+        NULL};
+
+    const bool estate = icalerror_get_errors_are_fatal();
+    icalerror_set_errors_are_fatal(false);
+    for (int i = 0; bad_periods[i] != NULL; i++) {
+        str = bad_periods[i];
+        icalerror_clear_errno();
+        p = icalperiodtype_from_string(str);
+        ok(str, icalperiodtype_is_null_period(p));
+        ok("icalerrno is ICAL_MALFORMEDDATA_ERROR", (icalerrno == ICAL_MALFORMEDDATA_ERROR));
+
+        v = icalvalue_new_from_string(ICAL_PERIOD_VALUE, str);
+        ok("no PERIOD value", (v == NULL));
+
+        v = icalvalue_new_from_string(ICAL_DATETIMEPERIOD_VALUE, str);
+        ok("no DATE-TIME or PERIOD value", (v == NULL));
+    }
+    icalerror_clear_errno();
+    icalerror_set_errors_are_fatal(estate);
 }
 
 static void test_strings(void)
@@ -6839,6 +6864,28 @@ static void test_tzif_oob_trans_idx(void)
 
     ok("out-of-bounds TZif transition type index is rejected",
        (load_tzif_bytes_test(zonedir, "oob-trans-idx", buf, n) == NULL));
+static void test_tzif_zero_transitions_with_dst_footer(void)
+{
+    const bool estate = icalerror_get_errors_are_fatal();
+    const bool builtin = icaltimezone_get_builtin_tzdata();
+    icaltimezone *zone;
+    const icalcomponent *comp;
+
+    icalerror_set_errors_are_fatal(false);
+
+    /* test-data/tzif-zero-dst is a v2 TZif file with no transitions and a
+       POSIX footer that uses DST rules. The version 1 block has one UTC
+       type so a 32-bit build, which reads that block, can still load it.
+       Loading the version 2 data used to write one synthesized transition
+       past the end of the transition arrays. */
+    icaltimezone_set_builtin_tzdata(false);
+    icaltimezone_free_builtin_timezones();
+    icaltimezone_set_system_zone_directory(TEST_DATADIR);
+
+    zone = icaltimezone_get_builtin_timezone("tzif-zero-dst");
+    ok("zero-transition TZif with DST footer loads", zone != NULL);
+    comp = zone ? icaltimezone_get_component(zone) : NULL;
+    ok("zero-transition TZif with DST footer builds a VTIMEZONE", comp != NULL);
 
     icaltimezone_free_builtin_timezones();
     icaltimezone_set_system_zone_directory(NULL);
@@ -10406,6 +10453,7 @@ int main(int argc, const char *argv[])
     test_run("Test system Etc zones", test_system_etc_zones, do_test, do_header);
     test_run("Test TZID path traversal is rejected", test_tzid_path_traversal, do_test, do_header);
     test_run("Test out-of-bounds TZif transition type index is rejected", test_tzif_oob_trans_idx, do_test, do_header);
+    test_run("Test zero-transition TZif with DST footer", test_tzif_zero_transitions_with_dst_footer, do_test, do_header);
     test_run("Test TZID with UTC time", test_tzid_with_utc_time, do_test, do_header);
     test_run("Test RECURRENCE-ID TZID", test_recur_tzid, do_test, do_header);
     test_run("Test kind_to_string", test_kind_to_string, do_test, do_header);
