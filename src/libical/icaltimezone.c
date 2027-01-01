@@ -2053,6 +2053,16 @@ static bool icaltimezone_load_builtin_timezone(icaltimezone *zone)
         return true;
     }
 
+    /* The location can come from untrusted VTIMEZONE data (LOCATION /
+       X-LIC-LOCATION) and icaltimezone_copy() clears the component, so
+       loading a copy must not turn it into a path outside the zone
+       directory. This is the builtin-.ics counterpart of the check
+       icaltimezone_fetch_timezone() already does for system zoneinfo. */
+    if (icaltimezone_location_is_unsafe(zone->location)) {
+        icalerror_set_errno(ICAL_FILE_ERROR);
+        goto out;
+    }
+
     if (use_builtin_tzdata) {
         char *filename;
         size_t filename_len;
