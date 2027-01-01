@@ -8019,6 +8019,21 @@ static void test_remove_tzid_from_due(void)
     icalcomponent_free(c);
 }
 
+static void test_set_due_with_duration(void)
+{
+    icalcomponent *c = icalcomponent_new_from_string(
+        "BEGIN:VTODO\r\n"
+        "DTSTART:20261217T090000Z\r\n"
+        "DURATION:PT1H\r\n"
+        "END:VTODO\r\n");
+
+    icalcomponent_set_due(c, icaltime_from_string("20261217T120000Z"));
+    str_is("DURATION", icaldurationtype_as_ical_string(icalcomponent_get_duration(c)), "PT10800S");
+    str_is("DUE", icaltime_as_ical_string(icalcomponent_get_due(c)), "20261217T120000Z");
+
+    icalcomponent_free(c);
+}
+
 static void test_icaltime_as_timet(void)
 {
     icaltimetype tt;
@@ -10387,6 +10402,7 @@ int main(int argc, const char *argv[])
     test_run("Test DTEND with exact and nominal DURATION", test_icalcomponent_get_dtend_from_duration, do_test, do_header);
     test_run("Test icalvalue resets timezone on set", test_icalvalue_resets_timezone_on_set, do_test, do_header);
     test_run("Test removing TZID from DUE with icalcomponent_set_due", test_remove_tzid_from_due, do_test, do_header);
+    test_run("Test icalcomponent_set_due with a DURATION", test_set_due_with_duration, do_test, do_header);
     test_run("Test geo precision", test_geo_props, do_test, do_header);
     test_run("Test commas in x-property", test_comma_in_xproperty, do_test, do_header);
     test_run("Test icalcomponent_vanew with lastmodified property", test_icalcomponent_with_lastmodified, do_test, do_header);
