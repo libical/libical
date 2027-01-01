@@ -6711,6 +6711,35 @@ static void test_tzid_path_traversal(void)
     icalerror_set_errors_are_fatal(estate);
 }
 
+static void test_tzif_zero_transitions_with_dst_footer(void)
+{
+    const bool estate = icalerror_get_errors_are_fatal();
+    const bool builtin = icaltimezone_get_builtin_tzdata();
+    icaltimezone *zone;
+    const icalcomponent *comp;
+
+    icalerror_set_errors_are_fatal(false);
+
+    /* test-data/tzif-zero-dst is a v2 TZif file with no transitions and a
+       POSIX footer that uses DST rules. The version 1 block has one UTC
+       type so a 32-bit build, which reads that block, can still load it.
+       Loading the version 2 data used to write one synthesized transition
+       past the end of the transition arrays. */
+    icaltimezone_set_builtin_tzdata(false);
+    icaltimezone_free_builtin_timezones();
+    icaltimezone_set_system_zone_directory(TEST_DATADIR);
+
+    zone = icaltimezone_get_builtin_timezone("tzif-zero-dst");
+    ok("zero-transition TZif with DST footer loads", zone != NULL);
+    comp = zone ? icaltimezone_get_component(zone) : NULL;
+    ok("zero-transition TZif with DST footer builds a VTIMEZONE", comp != NULL);
+
+    icaltimezone_free_builtin_timezones();
+    icaltimezone_set_system_zone_directory(NULL);
+    icaltimezone_set_builtin_tzdata(builtin);
+    icalerror_set_errors_are_fatal(estate);
+}
+
 static void test_tzid_with_utc_time(void)
 {
     const char *strcomp =
@@ -7921,6 +7950,21 @@ static void test_remove_tzid_from_due(void)
 
     icalcomponent_set_due(c, icaltime_from_string("20220120"));
     str_is("icalproperty_as_ical_string()", "DUE;VALUE=DATE:20220120\r\n", icalproperty_as_ical_string(icalcomponent_get_first_property(icalcomponent_get_inner(c), ICAL_DUE_PROPERTY)));
+
+    icalcomponent_free(c);
+}
+
+static void test_set_due_with_duration(void)
+{
+    icalcomponent *c = icalcomponent_new_from_string(
+        "BEGIN:VTODO\r\n"
+        "DTSTART:20261217T090000Z\r\n"
+        "DURATION:PT1H\r\n"
+        "END:VTODO\r\n");
+
+    icalcomponent_set_due(c, icaltime_from_string("20261217T120000Z"));
+    str_is("DURATION", icaldurationtype_as_ical_string(icalcomponent_get_duration(c)), "PT10800S");
+    str_is("DUE", icaltime_as_ical_string(icalcomponent_get_due(c)), "20261217T120000Z");
 
     icalcomponent_free(c);
 }
@@ -10206,6 +10250,7 @@ int main(int argc, const char *argv[])
              do_header);
     test_run("Test setting/unsetting zoneinfo dir", test_zoneinfo_stuff, do_test, do_header);
     test_run("Test TZID path traversal is rejected", test_tzid_path_traversal, do_test, do_header);
+    test_run("Test zero-transition TZif with DST footer", test_tzif_zero_transitions_with_dst_footer, do_test, do_header);
     test_run("Test TZID with UTC time", test_tzid_with_utc_time, do_test, do_header);
     test_run("Test RECURRENCE-ID TZID", test_recur_tzid, do_test, do_header);
     test_run("Test kind_to_string", test_kind_to_string, do_test, do_header);
@@ -10228,6 +10273,7 @@ int main(int argc, const char *argv[])
     test_run("Test DTEND with exact and nominal DURATION", test_icalcomponent_get_dtend_from_duration, do_test, do_header);
     test_run("Test icalvalue resets timezone on set", test_icalvalue_resets_timezone_on_set, do_test, do_header);
     test_run("Test removing TZID from DUE with icalcomponent_set_due", test_remove_tzid_from_due, do_test, do_header);
+    test_run("Test icalcomponent_set_due with a DURATION", test_set_due_with_duration, do_test, do_header);
     test_run("Test geo precision", test_geo_props, do_test, do_header);
     test_run("Test commas in x-property", test_comma_in_xproperty, do_test, do_header);
     test_run("Test icalcomponent_vanew with lastmodified property", test_icalcomponent_with_lastmodified, do_test, do_header);

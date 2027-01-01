@@ -2717,11 +2717,11 @@ void icalcomponent_set_due(icalcomponent *comp, struct icaltimetype v)
     } else if (dur_prop != 0) {
         struct icaltimetype start = icalcomponent_get_dtstart(inner);
 
-        struct icaltimetype due = icalcomponent_get_due(inner);
+        struct icaldurationtype dur = icalduration_from_times(v, start);
 
-        struct icaldurationtype dur = icalduration_from_times(due, start);
-
-        icalproperty_set_duration(dur_prop, dur);
+        if (!icaldurationtype_is_bad_duration(dur)) {
+            icalproperty_set_duration(dur_prop, dur);
+        }
     }
 
     if (due_prop && (tzid = icaltime_get_tzid(v)) != NULL && !icaltime_is_utc(v)) {
