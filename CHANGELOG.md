@@ -54,6 +54,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
     duration. `FREEBUSY:19970308T160000Z/garbage` was read as `19970308T160000Z/PT0S`.
   - `icalcomponent_set_due()` uses the new due time when the component has a DURATION instead of
     a DUE. It recalculated the DURATION from the old due time, so the due time never changed.
+  - Size TZif transition tables for the dummy entry used when a file has no
+    transitions, so a v2 footer with DST rules cannot write past the allocation.
 
 - libicalss:
   - Fix a NULL pointer dereference in `icalgauge_new_from_sql()` when the WHERE keyword is not

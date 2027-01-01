@@ -414,6 +414,7 @@ icalcomponent *icaltimezone_fetch_timezone(const char *location)
     tzinfo header = {0};
     size_t i, num_trans, num_chars, num_leaps, num_isstd, num_isgmt;
     size_t num_types = 0;
+    size_t trans_capacity = 0;
     size_t size;
     int trans_size = 4;
 
@@ -530,7 +531,14 @@ icalcomponent *icaltimezone_fetch_timezone(const char *location)
     }
 
     /* read data block */
-    transitions = icalmemory_new_buffer((num_trans + 1) * sizeof(icaltime_t)); // +1 for TZ string
+    /* +1 leaves room for a transition synthesized from a v2 TZ string.
+       A file with no transitions also gets one dummy entry, so that case
+       needs a second extra slot or the TZ string write lands past the end. */
+    trans_capacity = num_trans + 1;
+    if (num_trans == 0) {
+        trans_capacity++;
+    }
+    transitions = icalmemory_new_buffer(trans_capacity * sizeof(icaltime_t));
     if (transitions == NULL) {
         icalerror_set_errno(ICAL_NEWFAILED_ERROR);
         goto error;
@@ -540,8 +548,8 @@ icalcomponent *icaltimezone_fetch_timezone(const char *location)
         icalerror_set_errno(ICAL_NEWFAILED_ERROR);
         goto error;
     }
-    const size_t len_types = (num_types + 2) * sizeof(ttinfo);  // +2 for TZ string
-    const size_t len_trans_idx = (num_trans + 1) * sizeof(int); // +1 for TZ string
+    const size_t len_types = (num_types + 2) * sizeof(ttinfo); // +2 for TZ string
+    const size_t len_trans_idx = trans_capacity * sizeof(int);
     trans_idx = icalmemory_new_buffer(len_trans_idx);
     if (trans_idx == NULL) {
         icalerror_set_errno(ICAL_NEWFAILED_ERROR);
@@ -709,6 +717,10 @@ icalcomponent *icaltimezone_fetch_timezone(const char *location)
                                                       std_trans);
                         std_trans = icalrecur_iterator_next(iter);
                         icaltime_adjust(&std_trans, 0, 0, 0, -dst_type->gmtoff);
+                        if (num_trans >= trans_capacity) {
+                            icalrecur_iterator_free(iter);
+                            goto error;
+                        }
                         transitions[num_trans] = icaltime_as_timet(std_trans);
                         trans_idx[num_trans++] = (int)num_types - 2;
                         icalrecur_iterator_free(iter);
@@ -721,6 +733,10 @@ icalcomponent *icaltimezone_fetch_timezone(const char *location)
                                                       dst_trans);
                         dst_trans = icalrecur_iterator_next(iter);
                         icaltime_adjust(&dst_trans, 0, 0, 0, -std_type->gmtoff);
+                        if (num_trans >= trans_capacity) {
+                            icalrecur_iterator_free(iter);
+                            goto error;
+                        }
                         transitions[num_trans] = icaltime_as_timet(dst_trans);
                         trans_idx[num_trans++] = (int)num_types - 1;
                         icalrecur_iterator_free(iter);
