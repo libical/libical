@@ -6197,6 +6197,84 @@ static void test_vcal_param_values(void)
     }
 }
 
+static void vcal_value_is(const char *test_name, VObject *prop, const char *expected)
+{
+    char *value = NULL;
+    if (prop && vObjectValueType(prop) == VCVT_USTRINGZ) {
+        value = fakeCString(vObjectUStringZValue(prop));
+    } else if (prop && vObjectValueType(prop) == VCVT_STRINGZ) {
+        value = strdup(vObjectStringZValue(prop));
+    }
+    str_is(test_name, value ? value : "(none)", expected);
+    free(value);
+}
+
+static void test_vcal_write_special_chars(void)
+{
+    /* Line breaks and ';' in values used to be written as they are, so the
+       written vCard did not read back the same.
+       See https://github.com/libical/libical/issues/417 */
+    VObject *card = newVObject(VCCardProp);
+    VObject *name = addProp(card, VCNameProp);
+    setVObjectStringZValue(addProp(name, VCFamilyNameProp), "Family:;XX,Long");
+    setVObjectStringZValue(addProp(name, VCGivenNameProp), "Given");
+    setVObjectStringZValue(addProp(card, VCNoteProp), "Hello:;\nWorld");
+    VObject *adr = addProp(card, VCAdrProp);
+    setVObjectStringZValue(addProp(adr, VCStreetAddressProp), "1 Main St\r\nFlat 2;B");
+    setVObjectStringZValue(addProp(adr, VCCityProp), "Town");
+
+    int len = 0;
+    char *out = writeMemVObject(NULL, &len, card);
+    cleanVObject(card);
+    ok("Writing a vCard with special characters", (out != NULL));
+    if (!out) {
+        return;
+    }
+    ok("';' in a field is escaped", strstr(out, "\r\nN:Family:\\;XX,Long;Given\r\n") != NULL);
+    ok("a line break is written in QUOTED-PRINTABLE",
+       strstr(out, "\r\nNOTE;ENCODING=QUOTED-PRINTABLE:Hello:=3B=0AWorld\r\n") != NULL);
+    ok("a field with a line break is written in QUOTED-PRINTABLE",
+       strstr(out, "\r\nADR;ENCODING=QUOTED-PRINTABLE:;;1 Main St=0D=0AFlat 2=3BB;Town\r\n") != NULL);
+
+    VObject *again = Parse_MIME(out, (unsigned long)strlen(out));
+    ok("Parsing the written vCard again", (again != NULL));
+    if (again) {
+        name = isAPropertyOf(again, VCNameProp);
+        vcal_value_is("family name", name ? isAPropertyOf(name, VCFamilyNameProp) : NULL, "Family:;XX,Long");
+        vcal_value_is("given name", name ? isAPropertyOf(name, VCGivenNameProp) : NULL, "Given");
+        vcal_value_is("note", isAPropertyOf(again, VCNoteProp), "Hello:;\nWorld");
+        adr = isAPropertyOf(again, VCAdrProp);
+        vcal_value_is("street", adr ? isAPropertyOf(adr, VCStreetAddressProp) : NULL, "1 Main St\r\nFlat 2;B");
+        vcal_value_is("city", adr ? isAPropertyOf(adr, VCCityProp) : NULL, "Town");
+
+        int len2 = 0;
+        char *out2 = writeMemVObject(NULL, &len2, again);
+        str_is("writing it again gives the same vCard", out2 ? out2 : "", out);
+        free(out2);
+        cleanVObject(again);
+    }
+    free(out);
+
+    /* a value read with ENCODING=QUOTED-PRINTABLE is written encoded again */
+    const char *str =
+        "BEGIN:VCARD\r\n"
+        "VERSION:2.1\r\n"
+        "NOTE;ENCODING=QUOTED-PRINTABLE:line one=0D=0Aline two\r\n"
+        "END:VCARD\r\n";
+    VObject *vcard = Parse_MIME(str, (unsigned long)strlen(str));
+    ok("Parsing a vCard with a QUOTED-PRINTABLE note", (vcard != NULL));
+    if (vcard) {
+        out = writeMemVObject(NULL, &len, vcard);
+        cleanVObject(vcard);
+        str_is("QUOTED-PRINTABLE note written back", out ? out : "",
+               "BEGIN:VCARD\r\n"
+               "VERSION:2.1\r\n"
+               "NOTE;ENCODING=QUOTED-PRINTABLE:line one=0D=0Aline two\r\n"
+               "END:VCARD\r\n\r\n");
+        free(out);
+    }
+}
+
 static void test_geo_non_ascii(void)
 {
     /* Bytes >= 0x80 must not reach isspace()/isdigit() as negative values */
@@ -10357,6 +10435,7 @@ int main(int argc, const char *argv[])
     test_run("Test vCal RRULE overflowing COUNT", test_vcal_rrule_bad_count, do_test, do_header);
     test_run("Test vCal RRULE BYDAY", test_vcal_rrule_byday, do_test, do_header);
     test_run("Test vCal parameter values", test_vcal_param_values, do_test, do_header);
+    test_run("Test vCal writing special characters", test_vcal_write_special_chars, do_test, do_header);
     test_run("Test line breaks in unescaped values", test_value_line_break_injection, do_test, do_header);
     test_run("Test non-ASCII bytes in GEO values", test_geo_non_ascii, do_test, do_header);
     test_run("Test UTF-8 Handling", test_utf8, do_test, do_header);
