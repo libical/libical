@@ -8,8 +8,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [4.1.0] - Unreleased
 
 - libical:
-  - Size TZif transition tables for the dummy entry used when a file has no
-    transitions, so a v2 footer with DST rules cannot write past the allocation.
   - Include installed `Etc/*` time zones and their aliases in `icaltimezone_get_builtin_timezones()`
     when using system time zone data, even if they are missing from `zone.tab`.
   - Install all time zone files listed in `zones.tab` when using bundled time zone data.
