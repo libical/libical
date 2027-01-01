@@ -23,6 +23,8 @@
 #include "vcardproperty.h"
 #include "vcardtextlist.h"
 #include "vcardvalue.h"
+#include "icalerror.h"
+#include "icallimits.h"
 #include "icalmemory.h"
 
 #include <ctype.h>
@@ -76,6 +78,7 @@ struct vcardparser_state {
     const char *itemstart;
     const char *p;
     vcardproperty *version;
+    size_t parse_errors; /* counts all parse errors */
 
     /* current items */
     vcardcomponent *xroot;
@@ -238,6 +241,7 @@ static int _parse_param_name(struct vcardparser_state *state)
             break; /* just skip */
         case '\n':
             if (state->p[1] != ' ' && state->p[1] != '\t') {
+                state->parse_errors++;
                 return PE_KEY_EOL;
             }
             INC(2);
@@ -251,6 +255,7 @@ static int _parse_param_name(struct vcardparser_state *state)
         }
     }
 
+    state->parse_errors++;
     return PE_KEY_EOF;
 }
 
@@ -280,11 +285,13 @@ static int _parse_param_quoted(struct vcardparser_state *state,
             }
             if (state->p[1] == '\n') {
                 if (state->p[2] != ' ' && state->p[2] != '\t') {
+                    state->parse_errors++;
                     return PE_QSTRING_EOL;
                 }
                 INC(2);
             }
             if (!state->p[1]) {
+                state->parse_errors++;
                 return PE_BACKQUOTE_EOF;
             }
             if (state->p[1] == 'n' || state->p[1] == 'N') {
@@ -306,6 +313,7 @@ static int _parse_param_quoted(struct vcardparser_state *state,
             }
             if (state->p[1] == '\n') {
                 if (state->p[2] != ' ' && state->p[2] != '\t') {
+                    state->parse_errors++;
                     return PE_QSTRING_EOL;
                 }
                 INC(2);
@@ -330,6 +338,7 @@ static int _parse_param_quoted(struct vcardparser_state *state,
             break; /* just skip */
         case '\n':
             if (state->p[1] != ' ' && state->p[1] != '\t') {
+                state->parse_errors++;
                 return PE_QSTRING_EOL;
             }
             INC(2);
@@ -337,6 +346,7 @@ static int _parse_param_quoted(struct vcardparser_state *state,
 
         case ',':
             if (is_multivalued && !is_structured) {
+                state->parse_errors++;
                 return PE_QSTRING_EOV;
             }
             /* or fall through, comma isn't special */
@@ -349,6 +359,7 @@ static int _parse_param_quoted(struct vcardparser_state *state,
         }
     }
 
+    state->parse_errors++;
     return PE_QSTRING_EOF;
 }
 
@@ -370,11 +381,13 @@ static int _parse_param_value(struct vcardparser_state *state)
             }
             if (state->p[1] == '\n') {
                 if (state->p[2] != ' ' && state->p[2] != '\t') {
+                    state->parse_errors++;
                     return PE_PARAMVALUE_EOL;
                 }
                 INC(2);
             }
             if (!state->p[1]) {
+                state->parse_errors++;
                 return PE_BACKQUOTE_EOF;
             }
             if (state->p[1] == 'n' || state->p[1] == 'N') {
@@ -392,6 +405,7 @@ static int _parse_param_value(struct vcardparser_state *state)
             }
             if (state->p[1] == '\n') {
                 if (state->p[2] != ' ' && state->p[2] != '\t') {
+                    state->parse_errors++;
                     return PE_PARAMVALUE_EOL;
                 }
                 INC(2);
@@ -436,6 +450,7 @@ static int _parse_param_value(struct vcardparser_state *state)
             } else {
                 if (!vcardparameter_set_value_from_string_ok(state->param,
                                                              buf_cstring(&state->buf))) {
+                    state->parse_errors++;
                     return PE_PARAMVALUE_INVALID;
                 }
 
@@ -459,6 +474,7 @@ static int _parse_param_value(struct vcardparser_state *state)
 
         case '\n':
             if (state->p[1] != ' ' && state->p[1] != '\t') {
+                state->parse_errors++;
                 return PE_PARAMVALUE_EOL;
             }
             INC(2);
@@ -482,6 +498,7 @@ static int _parse_param_value(struct vcardparser_state *state)
         }
     }
 
+    state->parse_errors++;
     return PE_PARAMVALUE_EOF;
 }
 
@@ -579,6 +596,7 @@ static int _parse_prop_name(struct vcardparser_state *state)
 
             state->prop = vcardproperty_new(kind);
             if (!state->prop) {
+                state->parse_errors++;
                 return PE_NAME_INVALID;
             }
 
@@ -638,6 +656,7 @@ static int _parse_prop_name(struct vcardparser_state *state)
                 snprintf(tmp, tmpLen - 1, "%s.%s", group, buf_cstring(&state->buf));
                 group = tmp;
                 r = PE_PROP_MULTIGROUP;
+                state->parse_errors++;
             } else {
                 group = icalmemory_tmp_copy(buf_cstring(&state->buf));
             }
@@ -655,6 +674,7 @@ static int _parse_prop_name(struct vcardparser_state *state)
                 /* no key yet?  blank intermediate lines are OK */
                 INC(1);
             } else {
+                state->parse_errors++;
                 return PE_NAME_EOL;
             }
             break;
@@ -666,6 +686,7 @@ static int _parse_prop_name(struct vcardparser_state *state)
         }
     }
 
+    state->parse_errors++;
     return PE_NAME_EOF;
 }
 
@@ -749,6 +770,7 @@ out:
     }
 
     if (!value) {
+        state->parse_errors++;
         return PE_VALUE_INVALID;
     }
 
@@ -852,7 +874,8 @@ static int _parse_vcard(struct vcardparser_state *state, int only_one)
     const char *cardstart = state->p;
     int r = 0;
 
-    while (*state->p) {
+    const size_t max_parse_failures = icallimit_get(ICAL_LIMIT_PARSE_FAILURES);
+    while (*state->p && state->parse_errors < max_parse_failures) { // limit the number of un-parsable data lines
         /* whitespace is very skippable before AND afterwards */
         if (*state->p == '\r' || *state->p == '\n' ||
             *state->p == ' ' || *state->p == '\t') {
@@ -923,6 +946,13 @@ static int _parse_vcard(struct vcardparser_state *state, int only_one)
             vcardcomponent_add_property(state->vcard, state->prop);
             state->prop = NULL;
         }
+    }
+
+    if (state->parse_errors == max_parse_failures) {
+        icalerror_set_errno(ICAL_MALFORMEDDATA_ERROR);
+        vcardproperty_free(state->prop);
+        state->prop = NULL;
+        return r;
     }
 
     if (state->prop) {
