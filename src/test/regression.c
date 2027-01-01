@@ -1225,6 +1225,9 @@ static void test_recur_iterator_set_start_interval(void)
     test_recur_iterator_set_start_rule("FREQ=MINUTELY;INTERVAL=7;BYHOUR=10", "20260105T090000", "20260106T100000", 0);
     test_recur_iterator_set_start_rule("FREQ=SECONDLY;INTERVAL=7", "20260105T090000", "20260106T090100", 0);
     test_recur_iterator_set_start_rule("FREQ=HOURLY;INTERVAL=6", "20260105T090000", "20260106T090000", 0);
+    /* On a later day, starting before the time of day of DTSTART */
+    test_recur_iterator_set_start_rule("FREQ=MINUTELY;INTERVAL=30", "20260105T090000", "20260106T030000", 0);
+    test_recur_iterator_set_start_rule("FREQ=SECONDLY;INTERVAL=7", "20260105T091550", "20260106T091010", 0);
 }
 
 static void test_recur_iterator_first_before_end_case(const char *what, const char *end_str,

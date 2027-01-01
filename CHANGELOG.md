@@ -36,6 +36,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
     SECONDLY rule) after a DTSTART that matches none of the values is no longer skipped:
     `FREQ=HOURLY;BYHOUR=3` with DTSTART 20040311T000000 started at 20040312T030000 instead of
     20040311T030000.
+  - MINUTELY and SECONDLY rules no longer lose occurrences at the start of the iteration. With
+    `FREQ=MINUTELY;INTERVAL=15;BYHOUR=9` and DTSTART 20260105T083000 the first occurrence was 09:30
+    instead of 09:00. `icalrecur_iterator_set_start()` and `icalcomponent_foreach_recurrence()` left
+    out the occurrences of a later day that are before the time of day of DTSTART.
   - `icalrecur_iterator_next()` returns a null time when it gives up searching for the next
     occurrence (time standing still or `ICAL_LIMIT_RECURRENCE_SEARCH` reached), instead of a
     time that doesn't match the rule (e.g. `FREQ=DAILY;BYMONTH=2;BYMONTHDAY=30` returned dates

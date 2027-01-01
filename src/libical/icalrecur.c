@@ -1419,7 +1419,9 @@ static void __get_start_time(icalrecur_iterator *impl, icaltimetype date,
 {
     icalrecurrencetype_frequency freq = impl->rule->freq;
 
-    if (freq == ICAL_HOURLY_RECURRENCE) {
+    /* A rule steps through the units at or above its frequency, so these start
+       at the given date. The smaller ones start at their first BY* value. */
+    if (freq <= ICAL_HOURLY_RECURRENCE) {
         *hour = date.hour;
     } else if (has_by_data(impl, ICAL_BY_HOUR)) {
         *hour = impl->bydata[ICAL_BY_HOUR].by.data[0];
@@ -1427,7 +1429,7 @@ static void __get_start_time(icalrecur_iterator *impl, icaltimetype date,
         *hour = impl->rstart.hour;
     }
 
-    if (freq == ICAL_MINUTELY_RECURRENCE) {
+    if (freq <= ICAL_MINUTELY_RECURRENCE) {
         *minute = date.minute;
     } else if (has_by_data(impl, ICAL_BY_MINUTE)) {
         *minute = impl->bydata[ICAL_BY_MINUTE].by.data[0];
@@ -1441,6 +1443,16 @@ static void __get_start_time(icalrecur_iterator *impl, icaltimetype date,
         *second = impl->bydata[ICAL_BY_SECOND].by.data[0];
     } else {
         *second = impl->rstart.second;
+    }
+
+    /* Skip the minutes or seconds before the first BYHOUR value of the day */
+    if (freq < ICAL_HOURLY_RECURRENCE && has_by_data(impl, ICAL_BY_HOUR) &&
+        *hour < impl->bydata[ICAL_BY_HOUR].by.data[0]) {
+        *hour = impl->bydata[ICAL_BY_HOUR].by.data[0];
+        *minute = 0;
+        if (freq == ICAL_SECONDLY_RECURRENCE) {
+            *second = 0;
+        }
     }
 }
 
@@ -4303,7 +4315,7 @@ static bool __iterator_set_start(icalrecur_iterator *impl, icaltimetype start)
                bump start to next hour that matches interval */
             increment_hour(impl, interval - diff);
         }
-        set_bydata_start(&impl->bydata[ICAL_BY_HOUR], impl->istart.hour);
+        set_bydata_start(&impl->bydata[ICAL_BY_HOUR], get_hour(impl));
         break;
 
     case ICAL_MINUTELY_RECURRENCE:
@@ -4313,7 +4325,7 @@ static bool __iterator_set_start(icalrecur_iterator *impl, icaltimetype start)
                bump start to next minute that matches interval */
             increment_minute(impl, interval - diff);
         }
-        set_bydata_start(&impl->bydata[ICAL_BY_MINUTE], impl->istart.minute);
+        set_bydata_start(&impl->bydata[ICAL_BY_MINUTE], get_minute(impl));
         break;
 
     case ICAL_SECONDLY_RECURRENCE:
@@ -4323,7 +4335,7 @@ static bool __iterator_set_start(icalrecur_iterator *impl, icaltimetype start)
                bump start to next second that matches interval */
             increment_second(impl, interval - diff);
         }
-        set_bydata_start(&impl->bydata[ICAL_BY_SECOND], impl->istart.second);
+        set_bydata_start(&impl->bydata[ICAL_BY_SECOND], get_second(impl));
         break;
 
     default:
