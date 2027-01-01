@@ -2399,8 +2399,7 @@ static bool icalcomponent_handle_conflicting_vtimezones(icalcomponent *comp,
     }
     strncpy(new_tzid, tzid, tzid_len);
     new_tzid[tzid_len] = '\0';
-    strncat(new_tzid, suffix_buf, len_new_tzid);
-    new_tzid[len_new_tzid - 1] = '\0';
+    strncat(new_tzid, suffix_buf, strlen(suffix_buf));
     icalstrarray_append(tzids_to_rename, tzid);
     icalstrarray_append(tzids_to_rename, new_tzid);
 

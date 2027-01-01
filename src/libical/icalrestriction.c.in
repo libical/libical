@@ -382,7 +382,7 @@ static bool _check_restriction(icalcomponent *comp,
         icalproperty *errProp;
         icalparameter *errParam;
         const char *type, *kind;
-        char *temp;
+        char temp[TMP_BUF_SIZE];
 
         if (record->subcomponent != ICAL_NO_COMPONENT) {
             type = "component";
@@ -393,7 +393,6 @@ static bool _check_restriction(icalcomponent *comp,
         }
 
         /* Don't worry if the error message is truncated at TMP_BUF_SIZE chars */
-        temp = (char*) icalmemory_tmp_buffer(TMP_BUF_SIZE);
         (void)snprintf(temp, TMP_BUF_SIZE,
                        "Failed iTIP restrictions for %s %s. "
                        "Expected %s instances of the %s and got %d",
