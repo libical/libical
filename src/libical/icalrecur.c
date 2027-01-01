@@ -901,12 +901,13 @@ struct icalrecurrencetype *icalrecurrencetype_new_from_string(const char *str)
             if (strlen(parser.this_clause) > 0) {
                 r = -1;
             } else {
-                /* Hit an empty name/value pair,
-                   but we're also at the end of the string.
+                /* Hit an empty name/value pair.
                    This was probably a trailing semicolon with no data
-                   (e.g. "FREQ=WEEKLY;INTERVAL=1;BYDAY=MO;")
+                   (e.g. "FREQ=WEEKLY;INTERVAL=1;BYDAY=MO;") or a doubled one
+                   (e.g. "FREQ=DAILY;;COUNT=2"), so skip it without dropping
+                   the clauses after it.
                 */
-                break;
+                continue;
             }
         } else if (strcasecmp(name, "FREQ") == 0) {
             if (parser.rt->freq != ICAL_NO_RECURRENCE) {

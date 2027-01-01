@@ -56,6 +56,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
     a DUE. It recalculated the DURATION from the old due time, so the due time never changed.
   - Size TZif transition tables for the dummy entry used when a file has no
     transitions, so a v2 footer with DST rules cannot write past the allocation.
+  - `icalrecurrencetype_new_from_string()` skips an empty clause in the middle of a rule instead of
+    stopping there. `FREQ=DAILY;;COUNT=2` was read as `FREQ=DAILY`, which never ends.
 
 - libicalss:
   - Fix a NULL pointer dereference in `icalgauge_new_from_sql()` when the WHERE keyword is not
