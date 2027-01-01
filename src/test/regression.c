@@ -6761,8 +6761,10 @@ static void test_tzif_zero_transitions_with_dst_footer(void)
     icalerror_set_errors_are_fatal(false);
 
     /* test-data/tzif-zero-dst is a v2 TZif file with no transitions and a
-       POSIX footer that uses DST rules. Loading it used to write one
-       synthesized transition past the end of the transition arrays. */
+       POSIX footer that uses DST rules. The version 1 block has one UTC
+       type so a 32-bit build, which reads that block, can still load it.
+       Loading the version 2 data used to write one synthesized transition
+       past the end of the transition arrays. */
     icaltimezone_set_builtin_tzdata(false);
     icaltimezone_free_builtin_timezones();
     icaltimezone_set_system_zone_directory(TEST_DATADIR);
