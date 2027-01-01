@@ -42,6 +42,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - libicalvcal:
   - Fix memory leaks in `Parse_MIME()` when the input has syntax errors.
+  - The parser is now re-entrant. Parsing multiple vCal documents in parallel is now possible.
   - `Parse_MIME()` accepts parameter values that start with a digit, such as `PREF=1`, and
     parameter values in double quotes, such as `SORT-AS="Harten,Rene"` (RFC 6350).
     A parameter value with `;`, `:`, `=` or whitespace in it is written out in double quotes.
