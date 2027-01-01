@@ -136,22 +136,18 @@ creating the VTIMEZONE files as well.)
 
 ### Testing the Parsing Code
 
-Run `make test-parse`.
+From the `vzic` directory, run
+`make test-parse OLSON_DIR=../test-data/tzdata2025c`. Start with a fresh
+`zoneinfo` directory for each run because `vzic` creates symbolic links
+for aliases.
 
-This runs `vzic --dump` and `perl-dump` and compares the output. The diff
-commands should not produce any output.
+`vzic --dump` writes the parsed zones and rules to `zoneinfo/ZonesVzic`
+and `zoneinfo/RulesVzic`. After each input file, it writes a snapshot
+containing all the zones and rules read so far.
 
-`vzic --dump` dumps all the parsed data out in the original Olson format,
-but without comments. The files are written into the ZonesVzic and RulesVzic
-subdirectories of the zoneinfo directory.
-
-`make perl-dump` runs the vzic-dump.pl perl script which outputs the files
-in the same format as `vzic --dump` in the ZonesPerl and RulesPerl
-subdirectories. The perl script doesn't actually parse the fields; it only
-strips comments and massages the fields so we have the same output format.
-
-Currently they both produce exactly the same output so we know the parsing
-code is OK.
+The Perl script `vzic-dump.pl` independently strips comments and normalizes
+the input fields. It writes matching snapshots to `zoneinfo/ZonesPerl` and
+`zoneinfo/RulesPerl`. Both `diff` commands should produce no output.
 
 ### Testing the VTIMEZONE Files
 

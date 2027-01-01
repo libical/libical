@@ -22,6 +22,8 @@
 my $zones_fh = "zonesfile";
 my $rules_fh = "rulesfile";
 
+# vzic dumps a snapshot of all data parsed so far after each input file.
+my $Zones = "";
 my %Rules;
 
 if ($#ARGV != 0) {
@@ -54,9 +56,9 @@ if (!-d "$OUTPUT_DIR/RulesPerl") {
 &ReadOlsonFile("northamerica");
 &ReadOlsonFile("southamerica");
 
-# These are backwards-compatibility and weird stuff.
-#&ReadOlsonFile ("backward");
-#&ReadOlsonFile ("etcetera");
+&ReadOlsonFile("backward");
+&ReadOlsonFile("etcetera");
+
 #&ReadOlsonFile ("leapseconds");
 #&ReadOlsonFile ("pacificnew");
 #&ReadOlsonFile ("solar87");
@@ -86,8 +88,6 @@ sub ReadOlsonFile
 
   open($rules_fh, ">$OUTPUT_DIR/RulesPerl/$file")
     || die "Can't open file: $OUTPUT_DIR/RulesPerl/$file";
-
-  %Rules = ();
 
   my $zone_continues = 0;
 
@@ -124,6 +124,7 @@ sub ReadOlsonFile
 
   #    print ("Read olson file: $file\n");
 
+  print $zones_fh $Zones;
   foreach $key (sort (keys(%Rules))) {
     print $rules_fh "$Rules{$key}";
   }
@@ -176,6 +177,7 @@ sub ReadZoneLineCommon
 
   # Fix a few other bits so they all use the same format.
   if ($gmtoff eq "0") {$gmtoff = "0:00";}
+  $until_day =~ s/^0(\d)$/$1/;
   $until_time =~ s/^0(\d):/$1:/;
   if ($until_time eq "0:00") {$until_time = "";}
   if ($until_day eq "1"     && $until_time eq "") {$until_day = "";}
@@ -186,7 +188,7 @@ sub ReadZoneLineCommon
   # For Zone continuation lines we need to insert an extra TAB.
   if (!$zone) {$zone = "\t"}
 
-  print $zones_fh
+  $Zones .=
 "$zone\t$name\t$gmtoff\t$rules_save\t$format\t$until_year\t$until_month\t$until_day\t$until_time\n";
 
   if (defined($until_year) && $until_year) {
@@ -200,8 +202,10 @@ sub ReadRuleLine
 {
   my ($rule, $name, $from, $to, $type, $in, $on, $at, $save, $letter_s, $remainder) = split;
 
+  $at   =~ s/^0(\d):/$1:/;
   $at   =~ s/(\d+:\d+):00/$1/;
   $save =~ s/(\d+:\d+):00/$1/;
+  $save =~ s/^(-?\d+)$/$1:00/;
   if ($save eq "0:00") {$save = "0";}
 
   $Rules{$name} .= "$rule\t$name\t$from\t$to\t$type\t$in\t$on\t$at\t$save\t$letter_s\n";
