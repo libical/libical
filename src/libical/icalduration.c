@@ -169,6 +169,11 @@ struct icaldurationtype icaldurationtype_from_string(const char *str)
         }
     }
 
+    /* The last number has no unit */
+    if (digits != -1) {
+        goto error;
+    }
+
     return d;
 
 error:
