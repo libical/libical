@@ -1298,8 +1298,8 @@ static int hasLineBreak(VObject *o)
 static void writeProp(OFile *fp, VObject *o)
 {
     int isQuoted = 0;
-    int addQuoted = 0;
     if (NAME_OF(o)) {
+        int addQuoted = 0;
         const struct PreDefProp *pi;
         VObjectIterator t;
         const char **fields_ = 0;
