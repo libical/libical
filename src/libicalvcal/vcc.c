@@ -967,6 +967,17 @@ static char* lexGet1Value(void) {
                 break;
                 }
             }
+        else if (c == '\\') {
+            /* "\;" is a ';' that is part of the value, not a separator
+               (vCard 2.1 section 2.1.3) */
+            lexSkipLookahead();
+            if (lexLookahead() == ';') {
+                lexAppendc(';');
+                lexSkipLookahead();
+                }
+            else
+                lexAppendc('\\');
+            }
         else {
             lexAppendc(c);
             lexSkipLookahead();
@@ -1205,8 +1216,9 @@ static char* lexGetQuotedPrintable(void)
                     }
                 break;
                 } /* '=' */
-            case '\n': {
-                lexPushLookaheadc('\n');
+            case '\n':
+            case ';': {
+                lexPushLookaheadc(cur);
                 goto EndString;
                 }
             case (char)EOF:
