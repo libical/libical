@@ -6788,11 +6788,21 @@ static icaltimezone *load_tzif_bytes_test(const char *zonedir, const char *name,
 
     snprintf(path, sizeof(path), "%s/%s", zonedir, name);
     fp = fopen(path, "wb");
-    assert(fp != NULL);
-    if (len > 0) {
-        assert(fwrite(data, 1, len, fp) == len);
+    if (fp == NULL) {
+        fprintf(stderr, "load_tzif_bytes_test: cannot open %s for writing\n", path);
+        return NULL;
     }
-    fclose(fp);
+    if (len > 0 && fwrite(data, 1, len, fp) != len) {
+        fprintf(stderr, "load_tzif_bytes_test: short write to %s\n", path);
+        fclose(fp);
+        (void)unlink(path);
+        return NULL;
+    }
+    if (fclose(fp) != 0) {
+        fprintf(stderr, "load_tzif_bytes_test: cannot close %s\n", path);
+        (void)unlink(path);
+        return NULL;
+    }
 
     icaltimezone_free_builtin_timezones();
     icaltimezone_set_system_zone_directory(zonedir);
