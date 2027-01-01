@@ -1554,6 +1554,10 @@ int icalvalue_decode_ical_string(const char *szText, char *szDecText, int nMaxBu
 
     for (p = szText; *p != 0; p++) {
         if (*p == '\\') {
+            if (*(p + 1) == 0) {
+                /* A trailing escape character escapes nothing. */
+                break;
+            }
             icalmemory_append_char(&str, &str_p, &buf_sz, *(p + 1));
             p++;
         } else {

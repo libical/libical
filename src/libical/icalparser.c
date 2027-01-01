@@ -846,7 +846,7 @@ icalcomponent *icalparser_add_line(icalparser *parser, char *line)
                 /* There are still components on the stack -- this means
                    that one of them did not have a proper "END" */
                 pvl_push(parser->components, parser->root_component);
-                (void)icalparser_clean(parser); /* may reset parser->root_component */
+                parser->root_component = icalparser_clean(parser);
             }
 
             assert(pvl_count(parser->components) == 0);
@@ -1292,6 +1292,7 @@ icalparser_state icalparser_get_state(icalparser *parser)
 icalcomponent *icalparser_clean(icalparser *parser)
 {
     icalcomponent *tail;
+    icalcomponent *result;
 
     icalerror_check_arg_rz((parser != 0), "parser");
 
@@ -1317,7 +1318,9 @@ icalcomponent *icalparser_clean(icalparser *parser)
         }
     }
 
-    return parser->root_component;
+    result = parser->root_component;
+    parser->root_component = 0;
+    return result;
 }
 
 struct slg_data
