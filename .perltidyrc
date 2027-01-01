@@ -6,3 +6,4 @@
 --block-brace-tightness=2
 --cuddled-else
 --opening-sub-brace-on-new-line
+--noblanks-before-comments
