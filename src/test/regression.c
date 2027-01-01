@@ -1825,7 +1825,7 @@ static void test_dirset(void)
         /*rtime.start.month = i%12; */
         rtime.start.month = i;
         rtime.end = rtime.start;
-        rtime.end.hour++;
+        icaltime_adjust(&rtime.end, 0, 1, 0, 0);
 
         for (itr = icalfileset_get_first_component(cluster);
              itr != 0; itr = icalfileset_get_next_component(cluster)) {
@@ -2020,7 +2020,7 @@ static void test_restriction(void)
 
     rtime.period.start = icaltime_from_timet_with_zone(time(0), false, NULL);
     rtime.period.end = icaltime_from_timet_with_zone(time(0), false, NULL);
-    rtime.period.end.hour++;
+    icaltime_adjust(&rtime.period.end, 0, 1, 0, 0);
     rtime.period.duration = icaldurationtype_null_duration();
     rtime.time = icaltime_null_time();
 

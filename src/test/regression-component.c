@@ -216,7 +216,7 @@ void create_new_component_with_va_args(void)
 
     rtime.period.start = icaltime_from_timet_with_zone(time(0), false, NULL);
     rtime.period.end = icaltime_from_timet_with_zone(time(0), false, NULL);
-    rtime.period.end.hour++;
+    icaltime_adjust(&rtime.period.end, 0, 1, 0, 0);
     rtime.period.duration = icaldurationtype_null_duration();
     rtime.time = icaltime_null_time();
 

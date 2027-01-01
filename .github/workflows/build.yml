@@ -118,6 +118,11 @@ jobs:
             cc: gcc
             cxx: g++
             packages: libdb-dev libicu-dev libglib2.0-dev
+          # GitHub has no 32-bit runners; the 64-bit ones run i686 binaries natively
+          - preset: ci-ubuntu-i686
+            cc: gcc
+            cxx: g++
+            packages: g++-multilib
     name: build-ubuntu (${{ matrix.preset }})
     runs-on: ubuntu-26.04
     timeout-minutes: 30
