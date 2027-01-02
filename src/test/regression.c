@@ -9563,9 +9563,8 @@ static void test_icalcomponent_foreach_recurrence_constness(void)
     icalcomponent_free(ical);
 }
 
-
 static void test_foreach_recurrence_exrule_count_cb(icalcomponent *comp,
-                                                   const struct icaltime_span *span, void *data)
+                                                    const struct icaltime_span *span, void *data)
 {
     _unused(comp);
     _unused(span);
