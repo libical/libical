@@ -1069,6 +1069,13 @@ static void test_recur_iterator_reverse_range(void)
 {
     test_recur_iterator_reverse_range_rule("FREQ=YEARLY", "20200301T090000", "20230601T120000");
 
+    /* Occurrences in the same month or year as 'from' */
+    test_recur_iterator_reverse_range_rule("FREQ=MONTHLY;BYDAY=MO", "20260105T090000", "20260122T120000");
+    test_recur_iterator_reverse_range_rule("FREQ=MONTHLY;BYMONTHDAY=2,-1", "20260102T090000", "20260420T120000");
+    test_recur_iterator_reverse_range_rule("FREQ=YEARLY;BYMONTH=3,6,9", "20250310T090000", "20260801T120000");
+    test_recur_iterator_reverse_range_rule("FREQ=YEARLY;BYDAY=MO", "20260105T090000", "20260225T120000");
+    test_recur_iterator_reverse_range_rule("FREQ=YEARLY;BYYEARDAY=10,100,200", "20250110T090000", "20260501T120000");
+
     icalarray *calendars = icalrecurrencetype_rscale_supported_calendars();
     if (calendars->num_elements > 1) {
         test_recur_iterator_reverse_range_rule("RSCALE=INDIAN;FREQ=YEARLY", "20200301T090000", "20230601T120000");
