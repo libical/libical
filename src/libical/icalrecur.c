@@ -4436,7 +4436,6 @@ bool icalrecur_iterator_set_range(icalrecur_iterator *impl,
 
         impl->istart = to;
         impl->iend = from;
-        impl->days_index = 0;
     } else {
         if (!icalrecur_iterator_set_start(impl, from)) {
             return false;
