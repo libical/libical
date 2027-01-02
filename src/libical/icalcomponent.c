@@ -785,19 +785,111 @@ or empty VCALENDAR component"); */
     return span;
 }
 
-bool icalproperty_recurrence_is_excluded(icalcomponent *comp,
-                                         struct icaltimetype *dtstart,
-                                         struct icaltimetype *recurtime)
-{
-    icalproperty *exdate, *exrule;
-    icalpvl_elem property_iterator;
+/*
+ * Exclusion checker with persistent EXRULE iterators.
+ *
+ * icalproperty_recurrence_is_excluded() used to create a fresh EXRULE
+ * iterator for every occurrence and walk it from DTSTART up to the
+ * occurrence being tested.  When icalcomponent_foreach_recurrence()
+ * expands N occurrences of a component that also carries an EXRULE,
+ * that makes the expansion O(N^2): a ~250 byte VEVENT with
+ * RRULE:FREQ=DAILY;COUNT=4000 and a non-matching daily EXRULE took
+ * ~16.6s, while the same event without the EXRULE took ~0.02s.
+ *
+ * The occurrences handed to the checker by foreach_recurrence() are
+ * in non-decreasing time order (the RRULE stream and the sorted RDATE
+ * stream are merged by start time), so each EXRULE iterator only ever
+ * needs to move forward.  Keeping one iterator per EXRULE for the
+ * whole expansion makes the total EXRULE work linear in the number of
+ * EXRULE occurrences actually passed.  The public single-shot API
+ * keeps its exact semantics by building a throwaway checker.
+ */
+struct icalexrule_state {
+    icalrecur_iterator *itr;
+    struct icaltimetype next; /* next unconsumed EXRULE time, or null */
+};
 
-    if (comp == NULL || dtstart == NULL || recurtime == NULL || icaltime_is_null_time(*recurtime)) {
-        /* BAD DATA */
-        return true;
+struct icalexclusion_checker {
+    icalcomponent *comp;
+    struct icalexrule_state *exrules;
+    size_t num_exrules;
+};
+
+static void icalexclusion_checker_free(struct icalexclusion_checker *checker)
+{
+    size_t i;
+
+    if (checker == NULL) {
+        return;
+    }
+    for (i = 0; i < checker->num_exrules; i++) {
+        if (checker->exrules[i].itr != NULL) {
+            icalrecur_iterator_free(checker->exrules[i].itr);
+        }
+    }
+    free(checker->exrules);
+    free(checker);
+}
+
+static struct icalexclusion_checker *icalexclusion_checker_new(icalcomponent *comp,
+                                                               struct icaltimetype *dtstart)
+{
+    struct icalexclusion_checker *checker;
+    icalproperty *exrule;
+    icalpvl_elem property_iterator = comp->property_iterator;
+    size_t count = 0;
+
+    checker = calloc(1, sizeof(*checker));
+    if (checker == NULL) {
+        icalerror_set_errno(ICAL_ALLOCATION_ERROR);
+        return NULL;
+    }
+    checker->comp = comp;
+
+    for (exrule = icalcomponent_get_first_property(comp, ICAL_EXRULE_PROPERTY);
+         exrule != NULL; exrule = icalcomponent_get_next_property(comp, ICAL_EXRULE_PROPERTY)) {
+        if (icalproperty_get_exrule(exrule) != NULL) {
+            count++;
+        }
+    }
+    if (count > 0) {
+        checker->exrules = calloc(count, sizeof(*checker->exrules));
+        if (checker->exrules == NULL) {
+            icalerror_set_errno(ICAL_ALLOCATION_ERROR);
+            free(checker);
+            comp->property_iterator = property_iterator;
+            return NULL;
+        }
     }
 
-    property_iterator = comp->property_iterator;
+    for (exrule = icalcomponent_get_first_property(comp, ICAL_EXRULE_PROPERTY);
+         exrule != NULL; exrule = icalcomponent_get_next_property(comp, ICAL_EXRULE_PROPERTY)) {
+        struct icalrecurrencetype *recur = icalproperty_get_exrule(exrule);
+
+        if (recur != NULL) {
+            struct icalexrule_state *state = &checker->exrules[checker->num_exrules++];
+
+            state->itr = icalrecur_iterator_new(recur, *dtstart);
+            state->next = (state->itr != NULL) ? icalrecur_iterator_next(state->itr)
+                                               : icaltime_null_time();
+        }
+    }
+    comp->property_iterator = property_iterator;
+    return checker;
+}
+
+/*
+ * Test one occurrence.  Successive calls on the same checker must use
+ * non-decreasing recurtime values; a single call (the public API) is
+ * trivially satisfied.
+ */
+static bool icalexclusion_checker_is_excluded(struct icalexclusion_checker *checker,
+                                              struct icaltimetype *recurtime)
+{
+    icalcomponent *comp = checker->comp;
+    icalproperty *exdate;
+    icalpvl_elem property_iterator = comp->property_iterator;
+    size_t i;
 
     /** first test against the exdate values **/
     for (exdate = icalcomponent_get_first_property(comp, ICAL_EXDATE_PROPERTY);
@@ -813,42 +905,46 @@ bool icalproperty_recurrence_is_excluded(icalcomponent *comp,
         }
     }
 
-    /** Now test against the EXRULEs **/
-    for (exrule = icalcomponent_get_first_property(comp, ICAL_EXRULE_PROPERTY);
-         exrule != NULL; exrule = icalcomponent_get_next_property(comp, ICAL_EXRULE_PROPERTY)) {
-        struct icalrecurrencetype *recur = icalproperty_get_exrule(exrule);
-        if (recur) {
-            icalrecur_iterator *exrule_itr = icalrecur_iterator_new(recur, *dtstart);
-            while (exrule_itr) {
-                int result;
+    /** Now test against the EXRULEs, advancing each iterator only
+        as far as this occurrence. **/
+    for (i = 0; i < checker->num_exrules; i++) {
+        struct icalexrule_state *state = &checker->exrules[i];
 
-                struct icaltimetype exrule_time = icalrecur_iterator_next(exrule_itr);
-
-                if (icaltime_is_null_time(exrule_time)) {
-                    break;
-                }
-
-                result = icaltime_compare(exrule_time, *recurtime);
-                if (result == 0) {
-                    icalrecur_iterator_free(exrule_itr);
-                    comp->property_iterator = property_iterator;
-                    return true;
-                    /** MATCH **/
-                }
-                if (result == 1) {
-                    break;
-                }
-                /** exrule_time > recurtime **/
-            }
-
-            if (exrule_itr) {
-                icalrecur_iterator_free(exrule_itr);
-            }
+        while (!icaltime_is_null_time(state->next) &&
+               icaltime_compare(state->next, *recurtime) < 0) {
+            state->next = icalrecur_iterator_next(state->itr);
+        }
+        if (!icaltime_is_null_time(state->next) &&
+            icaltime_compare(state->next, *recurtime) == 0) {
+            comp->property_iterator = property_iterator;
+            return true;
+            /** MATCH **/
         }
     }
     comp->property_iterator = property_iterator;
 
     return false; /* no matches */
+}
+
+bool icalproperty_recurrence_is_excluded(icalcomponent *comp,
+                                         struct icaltimetype *dtstart,
+                                         struct icaltimetype *recurtime)
+{
+    struct icalexclusion_checker *checker;
+    bool excluded;
+
+    if (comp == NULL || dtstart == NULL || recurtime == NULL || icaltime_is_null_time(*recurtime)) {
+        /* BAD DATA */
+        return true;
+    }
+
+    checker = icalexclusion_checker_new(comp, dtstart);
+    if (checker == NULL) {
+        return true;
+    }
+    excluded = icalexclusion_checker_is_excluded(checker, recurtime);
+    icalexclusion_checker_free(checker);
+    return excluded;
 }
 
 /**
@@ -994,6 +1090,7 @@ void icalcomponent_foreach_recurrence(icalcomponent *comp,
 
     icalproperty *rrule, *rdate;
     icalpvl_elem property_iterator; /* for saving the iterator */
+    struct icalexclusion_checker *exclusion_checker = NULL;
 
     if (comp == NULL || callback == NULL) {
         return;
@@ -1055,9 +1152,11 @@ void icalcomponent_foreach_recurrence(icalcomponent *comp,
 
     /* Do the callback for the DTSTART entry, ONLY if there is no RRULE.
        Otherwise, the initial occurrence will be handled by the RRULE. */
+    exclusion_checker = icalexclusion_checker_new(comp, &dtstart);
+
     rrule = icalcomponent_get_first_property(comp, ICAL_RRULE_PROPERTY);
-    if ((rrule == NULL) &&
-        !icalproperty_recurrence_is_excluded(comp, &dtstart, &dtstart)) {
+    if ((rrule == NULL) && exclusion_checker != NULL &&
+        !icalexclusion_checker_is_excluded(exclusion_checker, &dtstart)) {
         last_start = basespan.start;
         /* call callback action */
         if (icaltime_span_overlaps(&basespan, &limit_span)) {
@@ -1150,8 +1249,8 @@ void icalcomponent_foreach_recurrence(icalcomponent *comp,
             /* save the iterator ICK! */
             property_iterator = comp->property_iterator;
 
-            if (!icalproperty_recurrence_is_excluded(comp,
-                                                     &dtstart, &recur_time)) {
+            if (exclusion_checker != NULL &&
+                !icalexclusion_checker_is_excluded(exclusion_checker, &recur_time)) {
                 /* call callback action */
                 if (icaltime_span_overlaps(&recurspan, &limit_span)) {
                     recurspan.is_busy = basespan.is_busy;
@@ -1167,6 +1266,7 @@ void icalcomponent_foreach_recurrence(icalcomponent *comp,
     if (rrule_itr != NULL) {
         icalrecur_iterator_free(rrule_itr);
     }
+    icalexclusion_checker_free(exclusion_checker);
 }
 
 bool icalcomponent_check_restrictions(icalcomponent *comp)

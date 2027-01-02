@@ -9563,6 +9563,71 @@ static void test_icalcomponent_foreach_recurrence_constness(void)
     icalcomponent_free(ical);
 }
 
+
+static void test_foreach_recurrence_exrule_count_cb(icalcomponent *comp,
+                                                   const struct icaltime_span *span, void *data)
+{
+    _unused(comp);
+    _unused(span);
+    (*(int *)data)++;
+}
+
+static void test_foreach_recurrence_with_exrule(void)
+{
+    /* Expanding many occurrences of an event that also carries an
+       EXRULE must keep excluding exactly the EXRULE occurrences,
+       whether the EXRULE matches every occurrence or none of them.
+       (The expansion used to re-walk the EXRULE from DTSTART for
+       every occurrence, making it quadratic.) */
+    const char *matching =
+        "BEGIN:VCALENDAR\n"
+        "VERSION:2.0\n"
+        "BEGIN:VEVENT\n"
+        "UID:exrule-matching\n"
+        "DTSTAMP:20270101T000000Z\n"
+        "DTSTART:20270101T120000Z\n"
+        "DTEND:20270101T130000Z\n"
+        "RRULE:FREQ=DAILY;COUNT=100\n"
+        "EXRULE:FREQ=DAILY;BYHOUR=12;BYMINUTE=0;BYSECOND=0\n"
+        "END:VEVENT\n"
+        "END:VCALENDAR\n";
+    const char *non_matching =
+        "BEGIN:VCALENDAR\n"
+        "VERSION:2.0\n"
+        "BEGIN:VEVENT\n"
+        "UID:exrule-non-matching\n"
+        "DTSTAMP:20270101T000000Z\n"
+        "DTSTART:20270101T120000Z\n"
+        "DTEND:20270101T130000Z\n"
+        "RRULE:FREQ=DAILY;COUNT=100\n"
+        "EXRULE:FREQ=DAILY;BYHOUR=0;BYMINUTE=0;BYSECOND=0\n"
+        "END:VEVENT\n"
+        "END:VCALENDAR\n";
+    icalcomponent *ical;
+    icalcomponent *comp;
+    int count;
+
+    ical = icalparser_parse_string(matching);
+    comp = icalcomponent_get_first_component(ical, ICAL_VEVENT_COMPONENT);
+    count = 0;
+    icalcomponent_foreach_recurrence(comp,
+                                     icaltime_from_string("20270101T000000Z"),
+                                     icaltime_from_string("20280101T000000Z"),
+                                     test_foreach_recurrence_exrule_count_cb, &count);
+    ok("EXRULE matching every occurrence excludes all of them", count == 0);
+    icalcomponent_free(ical);
+
+    ical = icalparser_parse_string(non_matching);
+    comp = icalcomponent_get_first_component(ical, ICAL_VEVENT_COMPONENT);
+    count = 0;
+    icalcomponent_foreach_recurrence(comp,
+                                     icaltime_from_string("20270101T000000Z"),
+                                     icaltime_from_string("20280101T000000Z"),
+                                     test_foreach_recurrence_exrule_count_cb, &count);
+    ok("EXRULE matching no occurrence excludes none of them", count == 100);
+    icalcomponent_free(ical);
+}
+
 static void test_parse_iana_component(void)
 {
     const char *str =
@@ -10508,6 +10573,7 @@ int main(int argc, const char *argv[])
     test_run("Test removing component properties by kind", test_icalcomponent_remove_property_by_kind, do_test, do_header);
     test_run("Test icalcomponent_get_duration", test_icalcomponent_get_duration, do_test, do_header);
     test_run("Test component recurrence callback constness", test_icalcomponent_foreach_recurrence_constness, do_test, do_header);
+    test_run("Test foreach_recurrence with EXRULE", test_foreach_recurrence_with_exrule, do_test, do_header);
     test_run("Test parsing IANA components", test_parse_iana_component, do_test, do_header);
     test_run("Test creating IANA components", test_create_iana_component, do_test, do_header);
     test_run("Test parsing IANA properties", test_parse_iana_property, do_test, do_header);
